@@ -56,6 +56,24 @@ export const EXPORTS: Record<string, { title: string; perm: Permission; load: (f
         WHERE b.start_date BETWEEN $1 AND $2 ORDER BY b.start_date, e.id LIMIT ${LIMIT}`, [from, to]))
       .map((r) => [n(r.id), n(r.booking_id), r.start_date as string, r.category as string, r.vendor as string, r.description as string, n(r.amount), r.paid ? "Yes" : "No", r.paid_on as string]),
   }) },
+  office_expenses: { title: "Office expenses", perm: "accounts.view", load: async (from, to) => ({
+    name: "Office expenses",
+    columns: ["ID", "Date", "Category", "Paid to", "Details", "Amount", "Paid", "Paid on", "Method", "Reference", "Due on"],
+    rows: (await query<Record<string, string | null | boolean>>(
+      `SELECT id, spent_on::text, category, payee, description, amount, paid, paid_on::text, method, reference, due_on::text
+         FROM finance.office_expenses WHERE spent_on BETWEEN $1 AND $2 ORDER BY spent_on, id LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), r.spent_on as string, r.category as string, r.payee as string, r.description as string, n(r.amount), r.paid ? "Yes" : "No", r.paid_on as string, r.method as string, r.reference as string, r.due_on as string]),
+  }) },
+  receivables: { title: "To receive (today)", perm: "accounts.view", load: async () => ({
+    name: "To receive",
+    columns: ["Booking", "Customer", "Phone", "Destination", "Trip start", "Total", "Paid", "Balance"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT b.id, c.name, c.phone, b.destination, b.start_date::text, b.total_amount, coalesce(p.paid,0) AS paid
+         FROM ops.bookings b JOIN crm.customers c ON c.id = b.customer_id
+         LEFT JOIN (SELECT booking_id, sum(amount) AS paid FROM finance.payments GROUP BY booking_id) p ON p.booking_id = b.id
+        WHERE b.status <> 'cancelled' AND b.total_amount > coalesce(p.paid,0) ORDER BY b.start_date LIMIT ${LIMIT}`))
+      .map((r) => [n(r.id), r.name, r.phone, r.destination, r.start_date, n(r.total_amount), n(r.paid), Number(r.total_amount) - Number(r.paid)]),
+  }) },
   visas: { title: "Visas", perm: "visas.view", load: async (from, to) => ({
     name: "Visas",
     columns: ["ID", "Traveller", "Customer", "Country", "Type", "Status", "Applied", "Decision", "Visa no.", "Valid from", "Valid until", "Fee"],

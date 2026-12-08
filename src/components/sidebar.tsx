@@ -23,6 +23,7 @@ const groups: Group[] = [
     { href: "/packages", label: "Price Master", icon: "◇", perm: "packages.view" },
   ] },
   { key: "finance", title: "Finance", icon: "▭", items: [
+    { href: "/accounts", label: "Accounts", icon: "◫", perm: "accounts.view" },
     { href: "/payments", label: "Payments", icon: "▭", perm: "payments.view" },
     { href: "/expenses", label: "Expenses & Profit", icon: "±", perm: "expenses.view" },
     { href: "/commissions", label: "Commissions", icon: "%", perm: ["commissions.view", "commissions.manage"] },

@@ -14,6 +14,7 @@ export const PERMISSION_GROUPS = [
   { area: "Visas", items: [["visas.view", "See visa applications"], ["visas.edit", "Add and update visas"]] },
   { area: "Documents", items: [["documents.view", "See and download documents, invoices and vouchers"], ["documents.edit", "Upload and delete documents"]] },
   { area: "Expenses & Profit", items: [["expenses.view", "See costs and profit"], ["expenses.edit", "Add and remove expenses"]] },
+  { area: "Accounts", items: [["accounts.view", "See accounts: revenue, office expenses, receivables, payables, profit and loss"], ["accounts.edit", "Add office expenses and mark bills paid"]] },
   { area: "Commissions", items: [["commissions.view", "See own commission and target"], ["commissions.manage", "See everyone's, set rates and targets"]] },
   { area: "Reports", items: [["reports.view", "See reports"], ["audit.view", "See activity log"], ["data.export", "Export to Excel"]] },
   { area: "Settings", items: [["staff.manage", "Manage staff accounts"], ["roles.manage", "Manage roles and permissions"], ["templates.manage", "Edit message templates"], ["whatsapp.manage", "Connect WhatsApp and set message alerts"], ["integrations.manage", "Manage API keys, webhooks and connections"], ["company.manage", "Edit company details (invoices)"], ["backup.manage", "Download database backups"]] },

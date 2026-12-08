@@ -1,6 +1,6 @@
 # Travels-CRM
 
-A web app to run a travel business: enquiries, payments, bookings, daily operations, visas, customer documents, PDF invoices and vouchers, costs and profit, staff commissions, price master, vendors, automatic WhatsApp/email notifications, an activity log, Excel export, daily backups and reports. Minimal black-and-white UI.
+A web app to run a travel business: enquiries, payments, bookings, accounts, daily operations, visas, customer documents, PDF invoices and vouchers, costs and profit, staff commissions, price master, vendors, automatic WhatsApp/email notifications, an activity log, Excel export, daily backups and reports. Minimal black-and-white UI.
 
 **Main flow:** Enquiry → Mark as paid (records the payment and creates the booking in one step) → Booking and operations.
 Quotations are optional: add one to an enquiry only when a customer asks.
@@ -18,7 +18,7 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 | `auth`    | `users`, `roles`, `api_keys` |
 | `crm`     | `customers`, `enquiries`, `quotations`, `visas`, `documents`, `document_files` (file bytes, kept apart so lists never load them) |
 | `ops`     | `packages` (price master), `vendors`, `bookings`, `operations` |
-| `finance` | `payments`, `expenses` (vendor costs per booking), `staff_targets` |
+| `finance` | `payments`, `expenses` (vendor costs per booking), `office_expenses` (rent, salaries, bills…), `staff_targets` |
 | `notify`  | `webhooks`, `config` (old `settings`, `log` no longer used) |
 | `audit`   | `log` (activity log: who changed what) |
 
@@ -35,6 +35,7 @@ The sidebar is grouped into dropdowns: **Sales**, **Operations**, **Finance**, *
 | Bookings | Upcoming, balance due, past. Detail with payments, balance, status, trip tasks, costs and profit, visas, documents, and **Invoice PDF** / **Voucher PDF** buttons |
 | Visas | Visa applications per traveller: status (documents pending, submitted, approved, rejected), dates, visa number, validity, fee. Tabs for in progress and expiring in 30 days; the dashboard warns about expiring visas |
 | Documents | Every uploaded file (passport, visa, ticket, hotel voucher, ID, photo). Upload on a customer or booking page: PDF, JPG, PNG or WebP up to 8 MB |
+| Accounts | **Summary**: revenue received, expenses paid, money to receive and to pay, profit and loss, cash flow and month-by-month for any dates. **Revenue**: payments by month, method and customer. **Office expenses**: rent, salaries, bills and other costs, paid or still due. **To receive**: open customer balances, grouped by age. **To pay**: unpaid vendor costs and office bills, with Mark paid |
 | Expenses & Profit | Sale, vendor costs, profit and margin per booking for a date range, plus money collected from customers and paid out to vendors |
 | Commissions | Sales, profit, monthly target progress and commission per staff member. Staff see only their own numbers |
 | Activity Log | Who changed what and when, with filters. It can't be edited from the app |
@@ -81,7 +82,7 @@ npm run dev                 # or: npm run build && npm start
 
 ## Roles and permissions
 
-Every page and every action checks a permission (37 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
+Every page and every action checks a permission (39 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
 - Nobody can change their own role, or give a role or permission they don't have themselves.
 - A role can't be deleted while staff still use it.
 - Changes take effect on the user's next click.
