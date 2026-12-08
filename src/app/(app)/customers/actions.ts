@@ -1,0 +1,24 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/dal";
+import { queryOne } from "@/lib/db";
+import { str, dateStr, id, errorMessage, type ActionState } from "@/lib/forms";
+
+export async function updateCustomer(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireUser();
+  try {
+    const cid = id(fd.get("id"));
+    const row = await queryOne(
+      `UPDATE crm.customers SET name = $2, phone = $3, email = $4, nationality = $5, passport_no = $6, passport_expiry = $7, notes = $8
+        WHERE id = $1 RETURNING id`,
+      [cid, str(fd, "name", { required: true, max: 120 }), str(fd, "phone", { required: true, max: 30 })!.replace(/\s+/g, ""),
+        str(fd, "email", { max: 120 }), str(fd, "nationality", { max: 60 }), str(fd, "passport_no", { max: 30 }),
+        dateStr(fd, "passport_expiry"), str(fd, "notes")],
+    );
+    if (!row) return { error: "Customer not found." };
+    revalidatePath(`/customers/${cid}`);
+    return { ok: "Saved." };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+}

@@ -1,0 +1,96 @@
+# Travels-CRM
+
+A web app to run a travel business: enquiries, payments, bookings, daily operations, price master, vendors, automatic WhatsApp/email notifications and reports. Minimal black-and-white UI.
+
+**Main flow:** Enquiry → Mark as paid (records the payment and creates the booking in one step) → Booking and operations.
+Quotations are optional: add one to an enquiry only when a customer asks.
+
+## Stack
+
+- **Next.js 16** (App Router). Every page is rendered on the server, and all filtering, totals, balances, validation and permission checks run on the server or in PostgreSQL. The browser only gets HTML and a very small amount of JavaScript (sidebar and forms).
+- **PostgreSQL 14+** with plain parameterised SQL through one shared `pg` connection pool (no ORM).
+- Cookie sessions signed with `jose` (httpOnly, 12 hours), passwords hashed with `bcryptjs`.
+
+### Database schemas (`db/schema.sql`)
+
+| Schema    | Tables |
+|-----------|--------|
+| `auth`    | `users` |
+| `crm`     | `customers`, `enquiries`, `quotations` |
+| `ops`     | `packages` (price master), `vendors`, `bookings`, `operations` |
+| `finance` | `payments` |
+| `notify`  | `settings` (templates), `log` |
+
+## Pages
+
+| Page | What it does |
+|------|--------------|
+| Login | Email and password, rate-limited |
+| Dashboard | Today's numbers, recent enquiries, today's operations, overdue follow-ups and balances due |
+| Enquiries | List with status tabs and search, new enquiry form, detail with status, follow-up date and **Mark as paid** |
+| Customers | Created automatically from enquiries (matched by phone). Profile, passport, history |
+| Bookings | Upcoming, balance due, past. Detail with payments, balance, status and trip tasks |
+| Payments | All payments by date range with totals |
+| Daily Operations | Tasks for any day (pickups, departures, visas…), trips starting or ending, mark done |
+| Price Master | Packages with price, cost and margin |
+| Vendors | Hotels, airlines, transport, visa agents, guides |
+| Quotations | Optional quotations across all enquiries |
+| Notifications | Log of every WhatsApp and email message and whether it was sent |
+| Reports | Monthly enquiries, conversion, sales, collected, profit, staff performance, top destinations |
+| Settings (admin) | Staff accounts and message templates |
+
+## Run with Docker (recommended)
+
+```bash
+cp .env.example .env
+# Fill in SESSION_SECRET (openssl rand -base64 48), POSTGRES_PASSWORD and CRON_SECRET
+docker compose up -d --build
+docker compose exec app node scripts/seed.mjs --email you@example.com --password 'YourStrongPass' --name "Your Name"
+```
+
+Open http://localhost:3000. The database schema is applied automatically every time the app starts (it is safe to repeat). PostgreSQL is not exposed outside Docker.
+
+Add `--demo` to the seed command to load sample data.
+
+## Run without Docker
+
+```bash
+npm install
+cp .env.example .env        # set DATABASE_URL and SESSION_SECRET
+npm run db:migrate
+npm run db:seed -- --email you@example.com --password 'YourStrongPass' --name "Your Name"
+npm run dev                 # or: npm run build && npm start
+```
+
+## Automatic notifications
+
+Messages are sent when an enquiry is received and when a payment is received, plus daily trip reminders (2 days before) and passport expiry reminders (60 days before). Templates are edited in **Settings**.
+
+The app POSTs each message as JSON `{ channel, to, message, event }` to `NOTIFY_WEBHOOK_URL` (for example an n8n workflow that sends WhatsApp and email). If it is empty, messages are only logged as "skipped".
+
+Run the daily reminders once a day:
+
+```bash
+curl -H "authorization: Bearer $CRON_SECRET" https://your-domain/api/cron/reminders
+```
+
+Admins can also press **Run reminders now** on the Notifications page. A reminder is never sent twice.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Set `DB_DEBUG=true` to log every SQL query with its time.
+
+## Security and reliability notes
+
+- One connection pool per process, created on first use; transactions always release their connection.
+- All SQL uses `$1` parameters. Password hashes are never selected outside login.
+- Every page and every server action checks the signed-in user; Settings and staff management are admin-only.
+- Mark as paid and Record payment lock the row, so double clicks can't create two bookings or overpay.
+- Login is rate-limited (8 tries per 15 minutes per IP and email) and gives the same message for a wrong email or password.
+- Security headers: `X-Frame-Options: DENY`, `nosniff`, strict referrer policy; no `X-Powered-By`.
