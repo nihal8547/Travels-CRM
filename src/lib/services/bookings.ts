@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { queryOne, transaction } from "../db";
+import { transaction } from "../db";
 import { emit } from "../events";
 import { sendAutomationEvent } from "../automation";
 import { str, num, oneOf, FormError, NotFoundError } from "../forms";
@@ -33,9 +33,24 @@ export async function addPayment(bookingId: number, fd: FormData, actorId: numbe
 }
 
 export async function setBookingStatus(bookingId: number, status: (typeof BOOKING_STATUSES)[number]) {
-  const row = await queryOne("UPDATE ops.bookings SET status = $2 WHERE id = $1 RETURNING id", [bookingId, status]);
-  if (!row) throw new NotFoundError("Booking not found");
-  after(() => emit("booking.status_changed", { booking_id: bookingId, status }).catch((e) => console.error("[background]", e)));
+  // The enquiry follows its booking automatically: a cancelled booking cancels
+  // the enquiry, and confirming or completing it again makes it booked.
+  const enquiryStatus = status === "cancelled" ? "cancelled" : "booked";
+  const res = await transaction(async (c) => {
+    const { rows: [b] } = await c.query<{ enquiry_id: string | null }>(
+      "UPDATE ops.bookings SET status = $2 WHERE id = $1 RETURNING enquiry_id", [bookingId, status]);
+    if (!b) throw new NotFoundError("Booking not found");
+    if (b.enquiry_id) {
+      await c.query("UPDATE crm.enquiries SET status = $2, updated_at = now() WHERE id = $1 AND status <> $2", [b.enquiry_id, enquiryStatus]);
+    }
+    return b;
+  });
+  after(() =>
+    (async () => {
+      await emit("booking.status_changed", { booking_id: bookingId, status });
+      if (res.enquiry_id) await emit("enquiry.updated", { id: Number(res.enquiry_id), status: enquiryStatus, auto: true, reason: "booking_status_changed" });
+    })().catch((e) => console.error("[background]", e)),
+  );
   after(() => sendAutomationEvent(status === "cancelled" ? "booking.cancelled" : "booking.updated", { bookingId })
     .catch((e) => console.error("[background]", e)));
 }

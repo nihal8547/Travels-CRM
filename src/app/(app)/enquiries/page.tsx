@@ -5,7 +5,7 @@ import { date } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { PAGE_SIZE, Pager, first, pageFrom } from "@/components/pager";
 
-const TABS = [["", "All"], ["new", "New"], ["follow_up", "Follow-up"], ["paid", "Paid"], ["lost", "Lost"]] as const;
+const TABS = [["", "All"], ["new", "New"], ["follow_up", "Follow-up"], ["confirmed", "Confirmed"], ["booked", "Booked"], ["cancelled", "Cancelled"]] as const;
 
 export default async function EnquiriesPage({ searchParams }: PageProps<"/enquiries">) {
   const user = await requirePermission("enquiries.view");
