@@ -1,4 +1,4 @@
-export const CURRENCY = process.env.CURRENCY ?? "SAR";
+export const CURRENCY = process.env.CURRENCY ?? "QAR";
 
 export function money(v: string | number | null | undefined) {
   const n = Number(v ?? 0);
@@ -22,6 +22,6 @@ export function label(v: string | null | undefined) {
 
 // Today's date as YYYY-MM-DD in the business time zone.
 export function todayISO() {
-  const tz = process.env.APP_TIMEZONE ?? "Asia/Riyadh";
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Qatar";
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 }

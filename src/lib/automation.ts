@@ -52,7 +52,7 @@ const BOOKING_SQL = `jsonb_build_object('id', b.id, 'destination', b.destination
                  ORDER BY o.op_date, o.op_time LIMIT 1))`;
 
 export async function buildPayload(type: AutomationEvent | "sync", ref: { bookingId?: number; customerId?: number; enquiryId?: number }) {
-  const tz = process.env.APP_TIMEZONE ?? "Asia/Riyadh";
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Qatar";
   let row: { customer: unknown; booking?: unknown; enquiry?: unknown } | null = null;
   if (ref.bookingId) {
     row = await queryOne(`SELECT ${CUSTOMER_SQL} AS customer, ${BOOKING_SQL} AS booking

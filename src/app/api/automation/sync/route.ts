@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const ok = !!secret && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
   if (!ok) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  const tz = process.env.APP_TIMEZONE ?? "Asia/Riyadh";
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Qatar";
   const today = todayISO();
   const [bookings, customers] = await Promise.all([
     query<{ event: unknown }>(

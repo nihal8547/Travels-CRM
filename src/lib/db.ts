@@ -12,7 +12,7 @@ function createPool() {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   // Every connection uses the business time zone, so "today", ::date casts and
   // monthly reports match the office clock instead of the server's UTC clock.
-  const tz = process.env.APP_TIMEZONE ?? "Asia/Riyadh";
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Qatar";
   if (!/^[A-Za-z0-9_+\-/]+$/.test(tz)) throw new Error("APP_TIMEZONE is not valid");
   const pool = new Pool({
     connectionString,

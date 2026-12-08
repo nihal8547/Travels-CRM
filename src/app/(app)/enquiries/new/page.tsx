@@ -14,7 +14,7 @@ export default async function NewEnquiryPage() {
       <Card className="max-w-3xl">
         <ActionForm action={createEnquiry} className="grid grid-cols-2 gap-4">
           <Field label="Customer name" name="name" required />
-          <Field label="Phone (with country code)" name="phone" required placeholder="+9665…" />
+          <Field label="Phone (with country code)" name="phone" required placeholder="+974…" />
           <Field label="Email" name="email" type="email" />
           <Field label="Source" name="source" required defaultValue="phone" options={[
             { value: "phone", label: "Phone" }, { value: "whatsapp", label: "WhatsApp" }, { value: "walk_in", label: "Walk-in" },

@@ -42,6 +42,10 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 | Settings → Roles & Permissions | Create roles and tick what each role can see and do |
 | Settings → Message Templates | Text of the automatic WhatsApp/email messages |
 
+## Currency and time zone
+
+Amounts are shown in **QAR** and dates follow **Asia/Qatar** time. Change `CURRENCY` and `APP_TIMEZONE` in `.env` if needed.
+
 ## Run with Docker (recommended)
 
 ```bash
