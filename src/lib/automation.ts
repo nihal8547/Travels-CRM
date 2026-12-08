@@ -25,18 +25,32 @@ async function connection() {
 async function post(path: "events" | "control", body: unknown, timeoutMs = 10_000) {
   const conn = await connection();
   if (!conn) throw new AutomationError("WhatsApp automation is not connected yet (Settings > Integrations).");
-  const res = await fetch(`${conn.url}/${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-travels-secret": conn.secret },
-    body: JSON.stringify(body),
-    redirect: "manual",
-    signal: AbortSignal.timeout(timeoutMs),
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${conn.url}/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-travels-secret": conn.secret },
+      body: JSON.stringify(body),
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") throw e;
+    const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : e instanceof Error ? e.message : String(e);
+    throw new AutomationError(`Could not reach ${conn.url.replace(/^https?:\/\//, "").split("/")[0]} (${cause}). Check the n8n URL in Settings > Integrations and that this server has internet access.`);
+  }
   const text = await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
-  if (!res.ok) throw new AutomationError(`Automation server responded ${res.status}`);
+  if (!res.ok) {
+    const hint =
+      res.status === 401 || res.status === 403 ? "the secret does not match the one in n8n (credential \"Travels CRM Secret\")"
+      : res.status === 404 ? "the n8n workflow is not active or the URL is wrong (it should end in /webhook/travels)"
+      : res.status >= 300 && res.status < 400 ? "the URL redirects; use the exact https URL"
+      : "n8n returned an error";
+    throw new AutomationError(`n8n answered ${res.status}: ${hint}.`);
+  }
   return data;
 }
 

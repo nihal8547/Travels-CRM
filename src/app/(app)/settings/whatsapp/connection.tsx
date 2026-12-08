@@ -4,7 +4,7 @@ import { whatsappConnect, whatsappDisconnect, whatsappStatus, type WaState } fro
 
 const LABEL: Record<string, string> = {
   open: "Connected", connecting: "Waiting for scan", close: "Disconnected", not_created: "Not set up yet",
-  unknown: "Unknown", unreachable: "WhatsApp server not reachable",
+  unknown: "Unknown", unreachable: "Cannot reach the automation server",
 };
 
 // Shows the WhatsApp connection, and a QR code to scan with the business phone
