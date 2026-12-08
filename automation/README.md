@@ -34,7 +34,7 @@ Travellers get an enquiry thank-you, a booking confirmation, and reminders 7 day
 (with the emergency number). They also get a pickup reminder 2 hours before, a welcome-back message the day after the trip,
 a passport warning 60 days before expiry, and a message when the trip date changes or the booking is cancelled.
 Staff get new enquiry alerts, the 8 AM report and failed message alerts, on WhatsApp and optionally by email.
-No traveller messages are sent during quiet hours (default 21:00 to 08:00, Asia/Riyadh), except the travel-day and pickup reminders.
+No traveller messages are sent during quiet hours (default 21:00 to 08:00, Asia/Qatar), except the travel-day and pickup reminders.
 
 ## n8n credentials
 

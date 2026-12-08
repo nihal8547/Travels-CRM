@@ -37,7 +37,7 @@ export async function whatsappTest(_: ActionState, fd: FormData): Promise<Action
   await requirePermission("whatsapp.manage");
   try {
     const number = (str(fd, "number", { required: true, max: 30 }) ?? "").replace(/\D/g, "").replace(/^00/, "");
-    if (!/^[0-9]{8,15}$/.test(number)) throw new FormError("Enter the number with country code, for example 9665XXXXXXXX.");
+    if (!/^[0-9]{8,15}$/.test(number)) throw new FormError("Enter the number with country code, for example 974XXXXXXXX.");
     const r = await automationControl<{ ok: boolean; error?: string }>("test", { number, text: "Test message from the Travels CRM. WhatsApp is working!" });
     return r.ok ? { ok: "Test message sent." } : { error: r.error ?? "WhatsApp did not accept the message. Is it connected?" };
   } catch (e) { return { error: failMessage(e) }; }
@@ -67,8 +67,8 @@ export async function saveAlertSettings(_: ActionState, fd: FormData): Promise<A
     if (fromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) throw new FormError("Sender email is not valid.");
     const emergency = str(fd, "emergency_phone", { max: 30 }) ?? "";
     if (emergency && !/^\+?[0-9 ]{6,20}$/.test(emergency)) throw new FormError("Emergency number is not valid.");
-    const cc = (str(fd, "default_country_code", { max: 4 }) ?? "966").replace(/\D/g, "");
-    if (!/^\d{1,4}$/.test(cc)) throw new FormError("Country code must be digits, like 966.");
+    const cc = (str(fd, "default_country_code", { max: 4 }) ?? "974").replace(/\D/g, "");
+    if (!/^\d{1,4}$/.test(cc)) throw new FormError("Country code must be digits, like 974.");
     const h = await headers();
     const settings = {
       company_name: str(fd, "company_name", { max: 80 }) ?? "",

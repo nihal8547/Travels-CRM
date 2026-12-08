@@ -107,9 +107,9 @@ INSERT INTO auto.settings (key, value) VALUES
   ('staff_whatsapp', ''),           -- comma separated numbers
   ('alert_email', ''),              -- comma separated addresses
   ('emergency_phone', ''),
-  ('default_country_code', '966'),
-  ('currency', 'SAR'),
-  ('timezone', 'Asia/Riyadh'),
+  ('default_country_code', '974'),
+  ('currency', 'QAR'),
+  ('timezone', 'Asia/Qatar'),
   ('quiet_start', '21:00'),
   ('quiet_end', '08:00'),
   ('email_from', ''),               -- sender address for emails (your SMTP mailbox)
@@ -190,7 +190,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION auto.fmt_money(n numeric) RETURNS text
-LANGUAGE sql STABLE AS $$ SELECT to_char(coalesce(n, 0), 'FM999,999,990.00') || ' ' || auto.setting('currency') $$;
+LANGUAGE sql STABLE AS $$ SELECT auto.setting('currency') || ' ' || rtrim(rtrim(to_char(coalesce(n, 0), 'FM999,999,999,990.00'), '0'), '.') $$;
 
 CREATE OR REPLACE FUNCTION auto.fmt_date(d date) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$ SELECT CASE WHEN d IS NULL THEN '' ELSE to_char(d, 'DD Mon YYYY') END $$;
@@ -526,7 +526,7 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'error', r.key || ' must be true or false');
     END IF;
     IF r.key = 'default_country_code' AND v !~ '^\d{1,4}$' THEN
-      RETURN jsonb_build_object('ok', false, 'error', 'Country code must be digits, like 966');
+      RETURN jsonb_build_object('ok', false, 'error', 'Country code must be digits, like 974');
     END IF;
   END LOOP;
   -- Saved only after every value passed the checks above.

@@ -38,7 +38,7 @@ export default async function WhatsAppPage() {
           </Card>
           <Card title="Send a test message">
             <ActionForm action={whatsappTest} className="grid grid-cols-3 gap-3">
-              <Field label="WhatsApp number with country code" name="number" required placeholder="9665XXXXXXXX" className="col-span-2" />
+              <Field label="WhatsApp number with country code" name="number" required placeholder="974XXXXXXXX" className="col-span-2" />
               <div className="flex items-end"><Submit variant="outline">Send test</Submit></div>
             </ActionForm>
           </Card>
@@ -47,10 +47,10 @@ export default async function WhatsAppPage() {
           {!config ? <p className="text-sm">Could not load the settings from the automation server. Try again in a minute.</p> : (
             <ActionForm action={saveAlertSettings} className="grid grid-cols-2 gap-3">
               <Field label="Company name (used in messages)" name="company_name" defaultValue={s.company_name} className="col-span-2" />
-              <Field label="Staff WhatsApp numbers (comma separated)" name="staff_whatsapp" defaultValue={s.staff_whatsapp} placeholder="9665XXXXXXXX, 9665YYYYYYYY" className="col-span-2" />
+              <Field label="Staff WhatsApp numbers (comma separated)" name="staff_whatsapp" defaultValue={s.staff_whatsapp} placeholder="974XXXXXXXX, 974YYYYYYYY" className="col-span-2" />
               <Field label="Alert emails (comma separated)" name="alert_email" defaultValue={s.alert_email} placeholder="owner@yourcompany.com" className="col-span-2" />
               <Field label="Send emails from" name="email_from" type="email" defaultValue={s.email_from} placeholder="The mailbox set in n8n (Travels SMTP)" />
-              <Field label="Emergency contact number" name="emergency_phone" defaultValue={s.emergency_phone} placeholder="+966 5X XXX XXXX" />
+              <Field label="Emergency contact number" name="emergency_phone" defaultValue={s.emergency_phone} placeholder="+974 XXXX XXXX" />
               <Field label="Quiet hours start" name="quiet_start" type="time" defaultValue={s.quiet_start} />
               <Field label="Quiet hours end" name="quiet_end" type="time" defaultValue={s.quiet_end} />
               <Field label="Default country code" name="default_country_code" defaultValue={s.default_country_code} />
