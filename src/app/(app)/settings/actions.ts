@@ -6,6 +6,7 @@ import { query, queryOne } from "@/lib/db";
 import { runReminders } from "@/lib/reminders";
 import { isPermission } from "@/lib/permissions";
 import { str, oneOf, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
+import { logActivity, userActor } from "@/lib/audit";
 
 // A user may only hand out roles that are not stronger than their own role,
 // so nobody can give themselves (or a friend) more access than they have.
@@ -27,6 +28,7 @@ export async function addUser(_: ActionState, fd: FormData): Promise<ActionState
     await query("INSERT INTO auth.users (name, email, password_hash, role_id) VALUES ($1,$2,$3,$4)", [
       str(fd, "name", { required: true, max: 120 }), str(fd, "email", { required: true, max: 120 })!.toLowerCase(),
       await bcrypt.hash(password, 12), roleId]);
+    logActivity(userActor(me), "create", "user", null, `Added staff ${fd.get("name")} (${String(fd.get("email")).toLowerCase()})`);
     revalidatePath("/settings");
     return { ok: "User added." };
   } catch (e) { return { error: errorMessage(e) }; }
@@ -45,6 +47,7 @@ export async function changeUserRole(_: ActionState, fd: FormData): Promise<Acti
     if (!current) return { error: "User not found." };
     if (!current.permissions.every((p) => (me.permissions as string[]).includes(p))) return { error: "This user has more access than you." };
     await query("UPDATE auth.users SET role_id = $2 WHERE id = $1", [uid, roleId]);
+    logActivity(userActor(me), "update", "user", uid, `Changed role of staff #${uid}`, { role_id: roleId });
     revalidatePath("/settings");
     return { ok: "Role changed." };
   } catch (e) { return { error: errorMessage(e) }; }
@@ -54,18 +57,20 @@ export async function toggleUser(fd: FormData) {
   const me = await requirePermission("staff.manage");
   const uid = id(fd.get("id"));
   if (uid === me.id) return; // can't lock yourself out
-  await query(
+  const rows = await query<{ name: string; active: boolean }>(
     `UPDATE auth.users u SET active = NOT u.active FROM auth.roles r
-      WHERE u.id = $1 AND r.id = u.role_id AND r.permissions <@ $2::text[]`, [uid, me.permissions]);
+      WHERE u.id = $1 AND r.id = u.role_id AND r.permissions <@ $2::text[] RETURNING u.name, u.active`, [uid, me.permissions]);
+  if (rows[0]) logActivity(userActor(me), "update", "user", uid, `${rows[0].active ? "Enabled" : "Disabled"} staff ${rows[0].name}`);
   revalidatePath("/settings");
 }
 
 export async function saveTemplate(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePermission("templates.manage");
+  const me = await requirePermission("templates.manage");
   try {
     const event = oneOf(fd, "event", ["enquiry_received", "payment_received", "trip_reminder", "passport_expiry"] as const);
     await query("UPDATE notify.settings SET template = $2, enabled = $3 WHERE event = $1", [
       event, str(fd, "template", { required: true, max: 1000 }), fd.get("enabled") === "on"]);
+    logActivity(userActor(me), "update", "template", null, `Edited message template "${event}"`);
     revalidatePath("/settings/templates");
     return { ok: "Saved." };
   } catch (e) { return { error: errorMessage(e) }; }
@@ -103,10 +108,12 @@ export async function saveRole(_: ActionState, fd: FormData): Promise<ActionStat
           WHERE id = $1 AND NOT is_system AND permissions <@ $5::text[] RETURNING id`,
         [roleId, name, description, perms, me.permissions]);
       if (!row) return { error: "This role can't be changed." };
+      logActivity(userActor(me), "update", "role", roleId, `Saved role "${name}"`, { permissions: perms });
       revalidatePath("/settings/roles");
       return { ok: "Role saved." };
     }
     await query("INSERT INTO auth.roles (name, description, permissions) VALUES ($1,$2,$3)", [name, description, perms]);
+    logActivity(userActor(me), "create", "role", null, `Created role "${name}"`, { permissions: perms });
     revalidatePath("/settings/roles");
     return { ok: `Role "${name}" created.` };
   } catch (e) { return { error: errorMessage(e) }; }
@@ -120,6 +127,7 @@ export async function deleteRole(_: ActionState, fd: FormData): Promise<ActionSt
     if (inUse && inUse.n > 0) return { error: `${inUse.n} staff member(s) still have this role. Give them another role first.` };
     const row = await queryOne("DELETE FROM auth.roles WHERE id = $1 AND NOT is_system AND permissions <@ $2::text[] RETURNING id", [roleId, me.permissions]);
     if (!row) return { error: "This role can't be deleted." };
+    logActivity(userActor(me), "delete", "role", roleId, `Deleted role #${roleId}`);
     revalidatePath("/settings/roles");
     return { ok: "Role deleted." };
   } catch (e) { return { error: errorMessage(e) }; }

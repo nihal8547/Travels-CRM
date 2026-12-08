@@ -119,6 +119,7 @@ X-TravelDesk-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the 
 | `enquiry.paid` | An enquiry is marked as paid | enquiry_id, booking_id, payment_id, customer_id, destination, dates, total_amount, amount_paid, method |
 | `payment.received` | Another payment is added to a booking | booking_id, payment_id, amount, method, reference, balance |
 | `booking.status_changed` | A booking is confirmed, completed or cancelled | booking_id, status |
+| `visa.status_changed` | A visa application is added or its status changes | id, customer_id, booking_id, traveller, country, visa_type, status (documents_pending, submitted, approved, rejected, cancelled), valid_until |
 
 Verify the signature in Node.js:
 
@@ -133,3 +134,7 @@ Each webhook call waits up to 8 seconds. The result of the last call is shown on
 ## WhatsApp and email messages
 
 Automatic customer messages are posted as `{ channel: "whatsapp" | "email", to, message, event }` to the notification webhook URL set in **Integrations** (or `NOTIFY_WEBHOOK_URL` in `.env`). If a bearer token is set, it is sent as `Authorization: Bearer <token>`. A simple n8n workflow is a **Webhook** node, then an **IF** on `channel`, then the **WhatsApp Business Cloud** node or the **Send Email** node.
+
+## Activity log
+
+Every change made through the API is recorded in the app's **Activity Log** with the actor `API: <key name>`. Website form enquiries are recorded as `Website form`.

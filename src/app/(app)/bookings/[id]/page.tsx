@@ -8,6 +8,10 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { addOperation, addPayment, setBookingStatus, toggleOperation } from "../actions";
+import { addExpense, deleteExpense, toggleExpensePaid } from "../../expenses/actions";
+import { EXPENSE_CATEGORIES } from "@/lib/services/expenses";
+import { DocumentList } from "@/components/documents";
+import { VisaList } from "@/components/visa-list";
 
 export default async function BookingPage({ params }: PageProps<"/bookings/[id]">) {
   const user = await requirePermission("bookings.view");
@@ -28,13 +32,24 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
     getVendors(),
   ]);
   if (!b) notFound();
+  const expenses = can(user, "expenses.view")
+    ? await query<{ id: string; category: string; description: string | null; amount: string; paid: boolean; paid_on: string | null; vendor: string | null }>(
+        `SELECT e.id, e.category, e.description, e.amount, e.paid, e.paid_on::text, v.name AS vendor
+           FROM finance.expenses e LEFT JOIN ops.vendors v ON v.id = e.vendor_id WHERE e.booking_id = $1 ORDER BY e.created_at`, [id])
+    : [];
+  const cost = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const profit = Number(b.total_amount) - cost;
   const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
   const balance = Number(b.total_amount) - paid;
 
   return (
     <>
       <PageHeader title={`Booking #${b.id} · ${b.destination}`} subtitle={`${b.name} · ${b.phone}`} action={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {can(user, "documents.view") && <>
+            <a href={`/files/invoice/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Invoice PDF</a>
+            <a href={`/files/voucher/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Voucher PDF</a>
+          </>}
           <Badge value={b.status} />
           {can(user, "bookings.edit") && <form action={setBookingStatus} className="flex gap-1">
             <input type="hidden" name="id" value={b.id} />
@@ -83,6 +98,34 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
             <div className="flex items-end"><Submit variant="outline">Add task</Submit></div>
           </ActionForm>}
         </Card>
+        {can(user, "expenses.view") && (
+          <Card title="Costs and profit" action={<span className="text-sm">Profit <b>{money(profit)}</b>{Number(b.total_amount) > 0 && <span className="text-neutral-500"> · {Math.round((profit / Number(b.total_amount)) * 100)}%</span>}</span>}>
+            {expenses.length === 0 ? <Empty>No costs added yet.</Empty> : (
+              <table className="mb-2 w-full"><tbody>{expenses.map((e) => (
+                <tr key={e.id}>
+                  <td className="td">{label(e.category)}{e.vendor ? ` · ${e.vendor}` : ""}{e.description ? <div className="text-xs text-neutral-500">{e.description}</div> : null}</td>
+                  <td className="td text-xs">{e.paid ? `Paid ${date(e.paid_on)}` : <b>Not paid</b>}</td>
+                  <td className="td text-right font-semibold">{money(e.amount)}</td>
+                  {can(user, "expenses.edit") && <td className="td text-right whitespace-nowrap">
+                    <form action={toggleExpensePaid} className="inline"><input type="hidden" name="id" value={e.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{e.paid ? "Unpaid" : "Paid"}</button></form>{" "}
+                    <form action={deleteExpense} className="inline"><input type="hidden" name="id" value={e.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100" aria-label="Remove cost">✕</button></form>
+                  </td>}
+                </tr>))}
+                <tr><td className="td font-semibold">Total cost</td><td className="td" /><td className="td text-right font-bold">{money(cost)}</td>{can(user, "expenses.edit") && <td className="td" />}</tr>
+              </tbody></table>)}
+            {can(user, "expenses.edit") && (
+              <ActionForm action={addExpense} resetOnSuccess className="mt-3 grid grid-cols-3 gap-3 border-t border-neutral-100 pt-4">
+                <input type="hidden" name="booking_id" value={b.id} />
+                <Field label="Cost type" name="category" id="exp_category" required defaultValue="hotel" options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: label(c) }))} />
+                <Field label="Vendor" name="vendor_id" id="exp_vendor" options={asOptions(vendors)} />
+                <Field label="Amount" name="amount" id="exp_amount" type="number" min={0.01} step="0.01" required />
+                <Field label="Description" name="description" id="exp_description" className="col-span-2" placeholder="e.g. 3 nights, 2 rooms" />
+                <div className="flex items-end gap-3 text-sm"><label className="flex items-center gap-2"><input type="checkbox" name="paid" /> Paid</label><Submit variant="outline">Add cost</Submit></div>
+              </ActionForm>)}
+          </Card>
+        )}
+        {can(user, "visas.view") && <VisaList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} />}
+        {can(user, "documents.view") && <DocumentList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} title="Documents for this trip" bookingOnly />}
       </div>
     </>
   );

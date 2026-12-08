@@ -33,6 +33,8 @@ INSERT INTO auth.roles (name, description, permissions, is_system) VALUES
     'bookings.view','bookings.edit','payments.view','payments.record','operations.view','operations.edit',
     'packages.view','packages.edit','vendors.view','vendors.edit','quotations.view','quotations.edit',
     'notifications.view','notifications.run','reports.view',
+    'visas.view','visas.edit','documents.view','documents.edit','expenses.view','expenses.edit',
+    'commissions.view','commissions.manage','audit.view','data.export','backup.manage','company.manage',
     'staff.manage','roles.manage','templates.manage','integrations.manage'], true)
 ON CONFLICT (name) DO UPDATE SET permissions = EXCLUDED.permissions, is_system = true;
 
@@ -40,7 +42,8 @@ INSERT INTO auth.roles (name, description, permissions) VALUES
   ('Staff', 'Daily work: enquiries, payments, bookings and operations', ARRAY[
     'dashboard.view','enquiries.view','enquiries.edit','enquiries.pay','customers.view','customers.edit',
     'bookings.view','bookings.edit','payments.view','payments.record','operations.view','operations.edit',
-    'packages.view','vendors.view','vendors.edit','quotations.view','quotations.edit','notifications.view','reports.view'])
+    'packages.view','vendors.view','vendors.edit','quotations.view','quotations.edit','notifications.view','reports.view',
+    'visas.view','visas.edit','documents.view','documents.edit','commissions.view'])
 ON CONFLICT (name) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS auth.users (
@@ -264,3 +267,102 @@ CREATE TABLE IF NOT EXISTS notify.config (
   value      text NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------- visas, documents, expenses, commissions, activity log ----------
+CREATE TABLE IF NOT EXISTS crm.visas (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id  bigint        NOT NULL REFERENCES crm.customers(id) ON DELETE RESTRICT,
+  booking_id   bigint        REFERENCES ops.bookings(id) ON DELETE SET NULL,
+  traveller    text          NOT NULL,
+  country      text          NOT NULL,
+  visa_type    text          NOT NULL DEFAULT 'tourist',
+  status       text          NOT NULL DEFAULT 'documents_pending'
+               CHECK (status IN ('documents_pending','submitted','approved','rejected','cancelled')),
+  applied_on   date,
+  decision_on  date,
+  visa_no      text,
+  valid_from   date,
+  valid_until  date,
+  fee          numeric(12,2) CHECK (fee >= 0),
+  notes        text,
+  assigned_to  bigint        REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at   timestamptz   NOT NULL DEFAULT now(),
+  updated_at   timestamptz   NOT NULL DEFAULT now(),
+  CHECK (valid_until IS NULL OR valid_from IS NULL OR valid_until >= valid_from)
+);
+CREATE INDEX IF NOT EXISTS visas_customer_idx ON crm.visas (customer_id);
+CREATE INDEX IF NOT EXISTS visas_status_idx   ON crm.visas (status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS visas_expiry_idx   ON crm.visas (valid_until) WHERE status = 'approved';
+
+-- Uploaded files. The file bytes live in a separate table so lists never load them.
+CREATE TABLE IF NOT EXISTS crm.documents (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id bigint      NOT NULL REFERENCES crm.customers(id) ON DELETE CASCADE,
+  booking_id  bigint      REFERENCES ops.bookings(id) ON DELETE SET NULL,
+  kind        text        NOT NULL CHECK (kind IN ('passport','visa','ticket','hotel_voucher','id_card','photo','other')),
+  title       text        NOT NULL,
+  file_name   text        NOT NULL,
+  mime        text        NOT NULL,
+  size_bytes  integer     NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 8388608),
+  uploaded_by bigint      REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS documents_customer_idx ON crm.documents (customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS documents_booking_idx  ON crm.documents (booking_id);
+CREATE TABLE IF NOT EXISTS crm.document_files (
+  document_id bigint PRIMARY KEY REFERENCES crm.documents(id) ON DELETE CASCADE,
+  data        bytea  NOT NULL
+);
+
+-- Costs paid to vendors for a booking. Profit = booking total - expenses.
+CREATE TABLE IF NOT EXISTS finance.expenses (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  booking_id  bigint        NOT NULL REFERENCES ops.bookings(id) ON DELETE CASCADE,
+  vendor_id   bigint        REFERENCES ops.vendors(id) ON DELETE SET NULL,
+  category    text          NOT NULL CHECK (category IN ('flight','hotel','transport','visa','tour','insurance','other')),
+  description text,
+  amount      numeric(12,2) NOT NULL CHECK (amount > 0),
+  paid        boolean       NOT NULL DEFAULT false,
+  paid_on     date,
+  created_by  bigint        REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at  timestamptz   NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS expenses_booking_idx ON finance.expenses (booking_id);
+
+-- Staff commission rate (percent) and monthly sales targets.
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS commission_rate numeric(5,2) NOT NULL DEFAULT 0
+  CHECK (commission_rate >= 0 AND commission_rate <= 100);
+CREATE TABLE IF NOT EXISTS finance.staff_targets (
+  user_id       bigint        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  month         date          NOT NULL CHECK (extract(day FROM month) = 1),
+  target_amount numeric(12,2) NOT NULL CHECK (target_amount >= 0),
+  PRIMARY KEY (user_id, month)
+);
+
+-- Activity log: who changed what.
+CREATE SCHEMA IF NOT EXISTS audit;
+CREATE TABLE IF NOT EXISTS audit.log (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  at         timestamptz NOT NULL DEFAULT now(),
+  user_id    bigint      REFERENCES auth.users(id) ON DELETE SET NULL,
+  actor      text        NOT NULL,
+  action     text        NOT NULL,
+  entity     text        NOT NULL,
+  entity_id  bigint,
+  summary    text        NOT NULL,
+  details    jsonb
+);
+CREATE INDEX IF NOT EXISTS audit_at_idx     ON audit.log (at DESC);
+CREATE INDEX IF NOT EXISTS audit_entity_idx ON audit.log (entity, entity_id);
+CREATE INDEX IF NOT EXISTS audit_user_idx   ON audit.log (user_id, at DESC);
+
+-- One-time upgrade: give the existing Staff role the new day-to-day permissions.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM notify.config WHERE key = 'upgrade_perms_v3') THEN
+    UPDATE auth.roles SET permissions = (
+      SELECT array_agg(DISTINCT p) FROM unnest(permissions || ARRAY['visas.view','visas.edit','documents.view','documents.edit','commissions.view']) p)
+     WHERE name = 'Staff' AND NOT is_system;
+    INSERT INTO notify.config (key, value) VALUES ('upgrade_perms_v3', 'done');
+  END IF;
+END $$;

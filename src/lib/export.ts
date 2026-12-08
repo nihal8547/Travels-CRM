@@ -1,0 +1,78 @@
+import "server-only";
+import { query } from "./db";
+import type { Permission } from "./permissions";
+import type { Sheet } from "./xlsx";
+
+const LIMIT = 50_000;
+const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+// Each sheet: who may export it, and how to load it. Dates filter on when the record was created
+// (bookings on trip start, payments on payment date).
+export const EXPORTS: Record<string, { title: string; perm: Permission; load: (from: string, to: string) => Promise<Sheet> }> = {
+  enquiries: { title: "Enquiries", perm: "enquiries.view", load: async (from, to) => ({
+    name: "Enquiries",
+    columns: ["ID", "Date", "Customer", "Phone", "Email", "Destination", "Travel date", "Pax", "Budget", "Source", "Status", "Follow-up", "Assigned to", "Notes"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT e.id, to_char(e.created_at, 'YYYY-MM-DD') AS created, c.name, c.phone, c.email, e.destination, e.travel_date::text, e.pax, e.budget,
+              e.source, e.status, e.follow_up_date::text, u.name AS staff, e.notes
+         FROM crm.enquiries e JOIN crm.customers c ON c.id = e.customer_id LEFT JOIN auth.users u ON u.id = e.assigned_to
+        WHERE e.created_at::date BETWEEN $1 AND $2 ORDER BY e.id LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), r.created, r.name, r.phone, r.email, r.destination, r.travel_date, n(r.pax), n(r.budget), r.source, r.status, r.follow_up_date, r.staff, r.notes]),
+  }) },
+  customers: { title: "Customers", perm: "customers.view", load: async () => ({
+    name: "Customers",
+    columns: ["ID", "Name", "Phone", "Email", "Nationality", "Passport no.", "Passport expiry", "Added", "Notes"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT id, name, phone, email, nationality, passport_no, passport_expiry::text, to_char(created_at, 'YYYY-MM-DD') AS created, notes
+         FROM crm.customers ORDER BY id LIMIT ${LIMIT}`))
+      .map((r) => [n(r.id), r.name, r.phone, r.email, r.nationality, r.passport_no, r.passport_expiry, r.created, r.notes]),
+  }) },
+  bookings: { title: "Bookings", perm: "bookings.view", load: async (from, to) => ({
+    name: "Bookings",
+    columns: ["ID", "Customer", "Phone", "Destination", "Start", "End", "Pax", "Package", "Status", "Total", "Paid", "Balance"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT b.id, c.name, c.phone, b.destination, b.start_date::text, b.end_date::text, b.pax, p.name AS package, b.status, b.total_amount,
+              coalesce((SELECT sum(amount) FROM finance.payments x WHERE x.booking_id = b.id), 0) AS paid
+         FROM ops.bookings b JOIN crm.customers c ON c.id = b.customer_id LEFT JOIN ops.packages p ON p.id = b.package_id
+        WHERE b.start_date BETWEEN $1 AND $2 ORDER BY b.start_date, b.id LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), r.name, r.phone, r.destination, r.start_date, r.end_date, n(r.pax), r.package, r.status, n(r.total_amount), n(r.paid), Number(r.total_amount) - Number(r.paid)]),
+  }) },
+  payments: { title: "Payments", perm: "payments.view", load: async (from, to) => ({
+    name: "Payments",
+    columns: ["ID", "Date", "Booking", "Customer", "Method", "Reference", "Received by", "Amount"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT p.id, to_char(p.paid_at, 'YYYY-MM-DD HH24:MI') AS paid_at, p.booking_id, c.name, p.method, p.reference, u.name AS staff, p.amount
+         FROM finance.payments p JOIN ops.bookings b ON b.id = p.booking_id JOIN crm.customers c ON c.id = b.customer_id
+         LEFT JOIN auth.users u ON u.id = p.received_by
+        WHERE p.paid_at::date BETWEEN $1 AND $2 ORDER BY p.paid_at LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), r.paid_at, n(r.booking_id), r.name, r.method, r.reference, r.staff, n(r.amount)]),
+  }) },
+  expenses: { title: "Expenses", perm: "expenses.view", load: async (from, to) => ({
+    name: "Expenses",
+    columns: ["ID", "Booking", "Trip start", "Category", "Vendor", "Description", "Amount", "Paid", "Paid on"],
+    rows: (await query<Record<string, string | null | boolean>>(
+      `SELECT e.id, e.booking_id, b.start_date::text, e.category, v.name AS vendor, e.description, e.amount, e.paid, e.paid_on::text
+         FROM finance.expenses e JOIN ops.bookings b ON b.id = e.booking_id LEFT JOIN ops.vendors v ON v.id = e.vendor_id
+        WHERE b.start_date BETWEEN $1 AND $2 ORDER BY b.start_date, e.id LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), n(r.booking_id), r.start_date as string, r.category as string, r.vendor as string, r.description as string, n(r.amount), r.paid ? "Yes" : "No", r.paid_on as string]),
+  }) },
+  visas: { title: "Visas", perm: "visas.view", load: async (from, to) => ({
+    name: "Visas",
+    columns: ["ID", "Traveller", "Customer", "Country", "Type", "Status", "Applied", "Decision", "Visa no.", "Valid from", "Valid until", "Fee"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT v.id, v.traveller, c.name, v.country, v.visa_type, v.status, v.applied_on::text, v.decision_on::text, v.visa_no,
+              v.valid_from::text, v.valid_until::text, v.fee
+         FROM crm.visas v JOIN crm.customers c ON c.id = v.customer_id
+        WHERE v.created_at::date BETWEEN $1 AND $2 ORDER BY v.id LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), r.traveller, r.name, r.country, r.visa_type, r.status, r.applied_on, r.decision_on, r.visa_no, r.valid_from, r.valid_until, n(r.fee)]),
+  }) },
+  operations: { title: "Daily operations", perm: "operations.view", load: async (from, to) => ({
+    name: "Operations",
+    columns: ["ID", "Date", "Time", "Type", "Task", "Booking", "Vendor", "Assigned to", "Status"],
+    rows: (await query<Record<string, string | null>>(
+      `SELECT o.id, o.op_date::text, o.op_time::text, o.type, o.title, o.booking_id, v.name AS vendor, u.name AS staff, o.status
+         FROM ops.operations o LEFT JOIN ops.vendors v ON v.id = o.vendor_id LEFT JOIN auth.users u ON u.id = o.assigned_to
+        WHERE o.op_date BETWEEN $1 AND $2 ORDER BY o.op_date, o.op_time LIMIT ${LIMIT}`, [from, to]))
+      .map((r) => [n(r.id), r.op_date, r.op_time?.slice(0, 5), r.type, r.title, n(r.booking_id), r.vendor, r.staff, r.status]),
+  }) },
+};

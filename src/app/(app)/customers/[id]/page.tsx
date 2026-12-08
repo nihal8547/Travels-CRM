@@ -7,6 +7,8 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { updateCustomer } from "../actions";
+import { DocumentList } from "@/components/documents";
+import { VisaList } from "@/components/visa-list";
 
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const user = await requirePermission("customers.view");
@@ -53,6 +55,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               </Link>))}
           </Card>
         </div>
+        {can(user, "visas.view") && <VisaList user={user} customerId={Number(c.id)} />}
+        {can(user, "documents.view") && <DocumentList user={user} customerId={Number(c.id)} title="Documents (passport, tickets…)" />}
       </div>
     </>
   );

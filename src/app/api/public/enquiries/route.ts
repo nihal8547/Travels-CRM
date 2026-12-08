@@ -3,6 +3,7 @@ import { authenticate, ApiError } from "@/lib/api";
 import { createEnquiry } from "@/lib/services/enquiries";
 import { FormError, errorMessage } from "@/lib/forms";
 import { tooManyAttempts } from "@/lib/rate-limit";
+import { logActivity } from "@/lib/audit";
 
 // Public endpoint for a website "Enquire now" form.
 // Needs a key with the "form" scope (safe to put in website HTML: it can only create enquiries).
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
     for (const k of ALLOWED) if (typeof input[k] === "string" || typeof input[k] === "number") fd.set(k, String(input[k]));
     fd.set("source", "website");
     const row = await createEnquiry(fd, null);
+    logActivity({ userId: null, name: "Website form" }, "create", "enquiry", row.id, `Website enquiry #${row.id} from ${fd.get("name")} (${fd.get("destination")})`);
     return reply(201, { ok: true, id: row.id });
   } catch (err) {
     if (err instanceof ApiError) return reply(err.status, { error: err.message });

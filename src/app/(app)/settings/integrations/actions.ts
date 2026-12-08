@@ -8,6 +8,7 @@ import { EVENTS, sendToHook } from "@/lib/events";
 import { getConfig, setConfig } from "@/lib/config";
 import { deliver } from "@/lib/notify";
 import { str, oneOf, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
+import { logActivity, userActor } from "@/lib/audit";
 
 const PATH = "/settings/integrations";
 
@@ -29,20 +30,23 @@ export async function createApiKey(_: ActionState, fd: FormData): Promise<Action
     const k = newApiKey();
     await query("INSERT INTO auth.api_keys (name, key_prefix, key_hash, scope, created_by) VALUES ($1,$2,$3,$4,$5)",
       [name, k.prefix, k.hash, scope, admin.id]);
+    logActivity(userActor(admin), "create", "api_key", null, `Created ${scope} API key "${name}"`);
     revalidatePath(PATH);
     return { ok: `Key "${name}" created.`, secret: k.key };
   } catch (e) { return { error: errorMessage(e) }; }
 }
 
 export async function revokeApiKey(fd: FormData) {
-  await requirePermission("integrations.manage");
-  await query("UPDATE auth.api_keys SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL", [id(fd.get("id"))]);
+  const user = await requirePermission("integrations.manage");
+  const kid = id(fd.get("id"));
+  const rows = await query<{ name: string }>("UPDATE auth.api_keys SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL RETURNING name", [kid]);
+  if (rows[0]) logActivity(userActor(user), "delete", "api_key", kid, `Revoked API key "${rows[0].name}"`);
   revalidatePath(PATH);
 }
 
 // ---- Outgoing webhooks ----
 export async function createWebhook(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePermission("integrations.manage");
+  const user = await requirePermission("integrations.manage");
   try {
     const name = str(fd, "name", { required: true, max: 80 })!;
     const url = checkUrl(str(fd, "url", { required: true, max: 500 }), "URL")!;
@@ -50,20 +54,25 @@ export async function createWebhook(_: ActionState, fd: FormData): Promise<Actio
     if (events.length === 0) return { error: "Pick at least one event." };
     const secret = "whsec_" + randomBytes(24).toString("base64url");
     await query("INSERT INTO notify.webhooks (name, url, secret, events) VALUES ($1,$2,$3,$4)", [name, url, secret, events]);
+    logActivity(userActor(user), "create", "webhook", null, `Added webhook "${name}"`, { events });
     revalidatePath(PATH);
     return { ok: `Webhook "${name}" added. Use this signing secret to check that requests really come from TravelDesk:`, secret };
   } catch (e) { return { error: errorMessage(e) }; }
 }
 
 export async function toggleWebhook(fd: FormData) {
-  await requirePermission("integrations.manage");
-  await query("UPDATE notify.webhooks SET active = NOT active WHERE id = $1", [id(fd.get("id"))]);
+  const user = await requirePermission("integrations.manage");
+  const wid = id(fd.get("id"));
+  const rows = await query<{ name: string; active: boolean }>("UPDATE notify.webhooks SET active = NOT active WHERE id = $1 RETURNING name, active", [wid]);
+  if (rows[0]) logActivity(userActor(user), "update", "webhook", wid, `Webhook "${rows[0].name}" ${rows[0].active ? "turned on" : "paused"}`);
   revalidatePath(PATH);
 }
 
 export async function deleteWebhook(fd: FormData) {
-  await requirePermission("integrations.manage");
-  await query("DELETE FROM notify.webhooks WHERE id = $1", [id(fd.get("id"))]);
+  const user = await requirePermission("integrations.manage");
+  const wid = id(fd.get("id"));
+  const rows = await query<{ name: string }>("DELETE FROM notify.webhooks WHERE id = $1 RETURNING name", [wid]);
+  if (rows[0]) logActivity(userActor(user), "delete", "webhook", wid, `Deleted webhook "${rows[0].name}"`);
   revalidatePath(PATH);
 }
 
@@ -76,11 +85,12 @@ export async function testWebhook(fd: FormData) {
 
 // ---- WhatsApp / email notification channel ----
 export async function saveChannel(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePermission("integrations.manage");
+  const user = await requirePermission("integrations.manage");
   try {
     await setConfig("notify_webhook_url", checkUrl(str(fd, "notify_webhook_url", { max: 500 }), "Webhook URL"));
     const token = str(fd, "notify_webhook_token", { max: 300 });
     if (token !== "********") await setConfig("notify_webhook_token", token);
+    logActivity(userActor(user), "update", "settings", null, "Changed the WhatsApp/email notification connection");
     revalidatePath(PATH);
     return { ok: "Saved." };
   } catch (e) { return { error: errorMessage(e) }; }

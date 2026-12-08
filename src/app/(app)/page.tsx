@@ -9,7 +9,7 @@ export default async function Dashboard() {
   const today = todayISO();
 
   // Four independent queries run in parallel: one round trip of waiting.
-  const [kpi, enquiries, ops, dues] = await Promise.all([
+  const [kpi, enquiries, ops, dues, visas] = await Promise.all([
     queryOne<{ new_today: number; followups: number; overdue: number; paid_week: string; trips_today: number }>(
       `SELECT
          (SELECT count(*)::int FROM crm.enquiries WHERE created_at::date = $1::date) AS new_today,
@@ -39,6 +39,12 @@ export default async function Dashboard() {
         ORDER BY b.start_date LIMIT 5`,
       [today],
     ),
+    can(user, "visas.view")
+      ? queryOne<{ expiring: number; pending: number }>(
+          `SELECT count(*) FILTER (WHERE status = 'approved' AND valid_until BETWEEN $1::date AND $1::date + 30)::int AS expiring,
+                  count(*) FILTER (WHERE status = 'documents_pending')::int AS pending
+             FROM crm.visas WHERE status IN ('approved','documents_pending')`, [today])
+      : null,
   ]);
 
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: process.env.APP_TIMEZONE ?? "Asia/Qatar" }).format(new Date()));
@@ -106,7 +112,17 @@ export default async function Dashboard() {
                 Balance {money(d.balance)} due from {d.name} (trip {date(d.start_date)})
               </Link>
             ))}
-            {(kpi?.overdue ?? 0) === 0 && dues.length === 0 && <Empty>No alerts. All good.</Empty>}
+            {(visas?.expiring ?? 0) > 0 && (
+              <Link href="/visas?view=expiring" className="mb-2 block rounded-lg border-l-[3px] border-neutral-950 bg-neutral-100 px-3 py-2 text-sm">
+                {visas?.expiring} visa{visas?.expiring === 1 ? "" : "s"} expiring in the next 30 days
+              </Link>
+            )}
+            {(visas?.pending ?? 0) > 0 && (
+              <Link href="/visas?status=documents_pending&view=all" className="mb-2 block rounded-lg border-l-[3px] border-neutral-950 bg-neutral-100 px-3 py-2 text-sm">
+                {visas?.pending} visa application{visas?.pending === 1 ? "" : "s"} waiting for documents
+              </Link>
+            )}
+            {(kpi?.overdue ?? 0) === 0 && dues.length === 0 && !visas?.expiring && !visas?.pending && <Empty>No alerts. All good.</Empty>}
           </Card>
         </div>
       </div>
