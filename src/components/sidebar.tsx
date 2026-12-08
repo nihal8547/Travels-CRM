@@ -28,7 +28,7 @@ export function Sidebar({ role, newCount }: { role: "admin" | "staff"; newCount:
   const path = usePathname();
   const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
   return (
-    <nav className="flex-1 overflow-y-auto">
+    <nav className="sidebar-scroll flex-1 overflow-y-auto pr-1">
       {groups.map((g, i) => (
         <div key={i} className="mb-2">
           {g.title && <p className="mb-2 mt-4 px-3 text-[11px] uppercase tracking-wider text-neutral-500">{g.title}</p>}

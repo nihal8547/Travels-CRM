@@ -1,9 +1,42 @@
+# Dependencies & build outputs
 node_modules
 .next
+out
+build
+coverage
+.turbo
+.vercel
+
+# Version control & ignore files
 .git
+.gitignore
+.dockerignore
+
+# Environment & secrets
 .env
 .env.*
 !.env.example
-npm-debug.log*
+*.pem
+
+# Docker & docs
 Dockerfile
 docker-compose.yml
+README.md
+AGENTS.md
+
+# OS, editor, and temp files
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+tmp
+temp
+
+# Logs & TypeScript build info
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.tsbuildinfo
+next-env.d.ts

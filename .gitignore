@@ -16,22 +16,32 @@
 # next.js
 /.next/
 /out/
+/.turbo/
 
 # production
 /build
 
-# misc
+# misc / OS / editors
 .DS_Store
+Thumbs.db
 *.pem
+*.swp
+*.swo
+.vscode/
+.idea/
+tmp/
+temp/
 
-# debug
+# debug / logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
+.env
+.env.*
 !.env.example
 
 # vercel
