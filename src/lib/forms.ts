@@ -1,5 +1,6 @@
 // Small helpers to read and validate FormData in server actions.
 export class FormError extends Error {}
+export class NotFoundError extends Error {}
 
 export function str(fd: FormData, key: string, opts: { required?: boolean; max?: number } = {}) {
   const raw = fd.get(key);
@@ -18,10 +19,16 @@ export function num(fd: FormData, key: string, opts: { required?: boolean; min?:
   return n;
 }
 
+export function isRealDate(v: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(v + "T00:00:00Z");
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 export function dateStr(fd: FormData, key: string, opts: { required?: boolean } = {}) {
   const v = str(fd, key, { required: opts.required, max: 10 });
   if (v === null) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new FormError(`${key.replace(/_/g, " ")} is not a valid date`);
+  if (!isRealDate(v)) throw new FormError(`${key.replace(/_/g, " ")} is not a valid date`);
   return v;
 }
 
@@ -38,10 +45,11 @@ export function id(v: unknown): number {
   return n;
 }
 
-export type ActionState = { error?: string; ok?: string } | undefined;
+export type ActionState = { error?: string; ok?: string; secret?: string } | undefined;
 
 export function errorMessage(err: unknown): string {
   if (err instanceof FormError) return err.message;
+  if (err instanceof NotFoundError) return "Record not found.";
   const code = (err as { code?: string })?.code;
   if (code === "23505") return "This record already exists (duplicate). If you just marked it as paid, it is already done.";
   if (code === "NOTFOUND") return "Record not found.";

@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { money, date, time, todayISO } from "@/lib/format";
 import { Badge, Card, Empty, Stat, TextLink } from "@/components/ui";
 
 export default async function Dashboard() {
-  const user = await requireUser();
+  const user = await requirePermission("dashboard.view");
   const today = todayISO();
 
   // Four independent queries run in parallel: one round trip of waiting.
@@ -54,7 +54,7 @@ export default async function Dashboard() {
         <form action="/customers" className="ml-auto">
           <input name="q" placeholder="Search customer or phone…" className="input w-72" />
         </form>
-        <Link href="/enquiries/new" className="btn">+ New Enquiry</Link>
+        {can(user, "enquiries.edit") && <Link href="/enquiries/new" className="btn">+ New Enquiry</Link>}
       </div>
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">

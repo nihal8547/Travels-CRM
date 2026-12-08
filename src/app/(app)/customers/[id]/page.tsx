@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { date, money } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -9,7 +9,7 @@ import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { updateCustomer } from "../actions";
 
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
-  await requireUser();
+  const user = await requirePermission("customers.view");
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
   const [c, enquiries, bookings] = await Promise.all([
@@ -23,7 +23,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!c) notFound();
   return (
     <>
-      <PageHeader title={c.name} subtitle={c.phone} action={<Link href="/enquiries/new" className="btn-outline">+ New enquiry</Link>} />
+      <PageHeader title={c.name} subtitle={c.phone} action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn-outline">+ New enquiry</Link> : undefined} />
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Card title="Profile">
           <ActionForm action={updateCustomer} className="grid grid-cols-2 gap-4">
@@ -35,7 +35,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <Field label="Passport no." name="passport_no" defaultValue={c.passport_no} />
             <Field label="Passport expiry" name="passport_expiry" type="date" defaultValue={c.passport_expiry} />
             <Field label="Notes" name="notes" type="textarea" defaultValue={c.notes} className="col-span-2" />
-            <div className="col-span-2"><Submit variant="outline">Save profile</Submit></div>
+            {can(user, "customers.edit") && <div className="col-span-2"><Submit variant="outline">Save profile</Submit></div>}
           </ActionForm>
         </Card>
         <div className="space-y-4">

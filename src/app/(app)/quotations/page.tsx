@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { date, money } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { PAGE_SIZE, Pager, pageFrom } from "@/components/pager";
 
 export default async function QuotationsPage({ searchParams }: PageProps<"/quotations">) {
-  await requireUser();
+  await requirePermission("quotations.view");
   const page = pageFrom((await searchParams).page);
   const rows = await query<{ id: string; enquiry_id: string; name: string; title: string; amount: string; status: string; created_at: string }>(
     `SELECT q.id, q.enquiry_id, c.name, q.title, q.amount, q.status, q.created_at::text

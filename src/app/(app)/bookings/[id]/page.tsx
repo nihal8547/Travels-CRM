@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { getStaff, getVendors, asOptions } from "@/lib/lookups";
 import { date, money, label, time } from "@/lib/format";
@@ -10,7 +10,7 @@ import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { addOperation, addPayment, setBookingStatus, toggleOperation } from "../actions";
 
 export default async function BookingPage({ params }: PageProps<"/bookings/[id]">) {
-  await requireUser();
+  const user = await requirePermission("bookings.view");
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
   const [b, payments, ops, staff, vendors] = await Promise.all([
@@ -36,11 +36,11 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
       <PageHeader title={`Booking #${b.id} · ${b.destination}`} subtitle={`${b.name} · ${b.phone}`} action={
         <div className="flex items-center gap-2">
           <Badge value={b.status} />
-          <form action={setBookingStatus} className="flex gap-1">
+          {can(user, "bookings.edit") && <form action={setBookingStatus} className="flex gap-1">
             <input type="hidden" name="id" value={b.id} />
             {(["confirmed", "completed", "cancelled"] as const).filter((s) => s !== b.status).map((s) => (
               <button key={s} name="status" value={s} className="btn-outline !px-3 !py-1.5 text-xs">Mark {s}</button>))}
-          </form>
+          </form>}
         </div>} />
       <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <div className="card p-5"><p className="text-sm text-neutral-500">Total</p><p className="mt-1 text-2xl font-bold">{money(b.total_amount)}</p></div>
@@ -54,7 +54,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
             <table className="mb-4 w-full"><tbody>{payments.map((p) => (
               <tr key={p.id}><td className="td">{date(p.paid_at)}</td><td className="td">{label(p.method)}{p.reference ? ` · ${p.reference}` : ""}</td><td className="td text-neutral-500">{p.staff ?? ""}</td><td className="td text-right font-semibold">{money(p.amount)}</td></tr>))}
             </tbody></table>)}
-          {balance > 0 && b.status !== "cancelled" && (
+          {balance > 0 && b.status !== "cancelled" && can(user, "payments.record") && (
             <ActionForm action={addPayment} resetOnSuccess className="grid grid-cols-3 gap-3 border-t border-neutral-100 pt-4">
               <input type="hidden" name="booking_id" value={b.id} />
               <Field label="Amount" name="amount" type="number" min={0.01} step="0.01" required defaultValue={balance.toFixed(2)} />
@@ -70,9 +70,9 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
               <span className="w-28 text-neutral-500">{date(o.op_date)} {time(o.op_time)}</span>
               <span className={`flex-1 ${o.status === "done" ? "text-neutral-400 line-through" : ""}`}>{label(o.type)} · {o.title}{o.vendor ? ` · ${o.vendor}` : ""}</span>
               <span className="text-xs text-neutral-500">{o.staff ?? ""}</span>
-              <form action={toggleOperation}><input type="hidden" name="id" value={o.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{o.status === "done" ? "Undo" : "Done"}</button></form>
+              {can(user, "operations.edit") && <form action={toggleOperation}><input type="hidden" name="id" value={o.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{o.status === "done" ? "Undo" : "Done"}</button></form>}
             </div>))}
-          <ActionForm action={addOperation} resetOnSuccess className="mt-4 grid grid-cols-3 gap-3">
+          {can(user, "operations.edit") && <ActionForm action={addOperation} resetOnSuccess className="mt-4 grid grid-cols-3 gap-3">
             <input type="hidden" name="booking_id" value={b.id} />
             <Field label="Date" name="op_date" type="date" required defaultValue={b.start_date} />
             <Field label="Time" name="op_time" type="time" />
@@ -81,7 +81,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
             <Field label="Vendor" name="vendor_id" options={asOptions(vendors)} />
             <Field label="Assigned to" name="assigned_to" options={asOptions(staff)} />
             <div className="flex items-end"><Submit variant="outline">Add task</Submit></div>
-          </ActionForm>
+          </ActionForm>}
         </Card>
       </div>
     </>

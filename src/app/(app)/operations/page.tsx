@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { getStaff, getVendors, asOptions } from "@/lib/lookups";
 import { date, label, time, todayISO } from "@/lib/format";
@@ -16,7 +16,7 @@ function shift(d: string, days: number) {
 }
 
 export default async function OperationsPage({ searchParams }: PageProps<"/operations">) {
-  await requireUser();
+  const user = await requirePermission("operations.view");
   const sp = await searchParams;
   const raw = first(sp.date);
   const day = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
@@ -53,7 +53,7 @@ export default async function OperationsPage({ searchParams }: PageProps<"/opera
                 <p className="text-xs text-neutral-500">{[o.customer, o.vendor].filter(Boolean).join(" · ")}{o.booking_id && <> · <Link href={`/bookings/${o.booking_id}`} className="hover:underline">Booking #{o.booking_id}</Link></>}</p>
               </div>
               <span className="text-xs text-neutral-500">{o.staff ?? "Unassigned"}</span>
-              <form action={toggleOperation}><input type="hidden" name="id" value={o.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{o.status === "done" ? "Undo" : "Done"}</button></form>
+              {can(user, "operations.edit") && <form action={toggleOperation}><input type="hidden" name="id" value={o.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{o.status === "done" ? "Undo" : "Done"}</button></form>}
             </div>))}
         </Card>
         <div className="space-y-4">
@@ -63,7 +63,7 @@ export default async function OperationsPage({ searchParams }: PageProps<"/opera
                 <span>{t.name} · {t.destination} · {t.pax} pax</span><span className="text-xs text-neutral-500 capitalize">{t.kind}</span>
               </Link>))}
           </Card>
-          <Card title="Add task">
+          {can(user, "operations.edit") && <Card title="Add task">
             <ActionForm action={addOperation} resetOnSuccess className="grid grid-cols-2 gap-3">
               <Field label="Date" name="op_date" type="date" required defaultValue={day} />
               <Field label="Time" name="op_time" type="time" />
@@ -73,7 +73,7 @@ export default async function OperationsPage({ searchParams }: PageProps<"/opera
               <Field label="Vendor" name="vendor_id" options={asOptions(vendors)} className="col-span-2" />
               <div className="col-span-2"><Submit>Add task</Submit></div>
             </ActionForm>
-          </Card>
+          </Card>}
         </div>
       </div>
     </>

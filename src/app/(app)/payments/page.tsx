@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { date, money, label, todayISO } from "@/lib/format";
 import { Card, Empty, PageHeader } from "@/components/ui";
@@ -8,7 +8,7 @@ import { PAGE_SIZE, Pager, first, pageFrom } from "@/components/pager";
 const iso = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
-  await requireUser();
+  await requirePermission("payments.view");
   const sp = await searchParams;
   const today = todayISO();
   const from = iso(first(sp.from)) ?? today.slice(0, 8) + "01";

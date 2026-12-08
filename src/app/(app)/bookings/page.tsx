@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { date, money } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
@@ -8,7 +8,7 @@ import { PAGE_SIZE, Pager, first, pageFrom } from "@/components/pager";
 const TABS = [["upcoming", "Upcoming"], ["balance", "Balance due"], ["past", "Past"], ["all", "All"]] as const;
 
 export default async function BookingsPage({ searchParams }: PageProps<"/bookings">) {
-  await requireUser();
+  await requirePermission("bookings.view");
   const sp = await searchParams;
   const view = TABS.find(([v]) => v === first(sp.view))?.[0] ?? "upcoming";
   const page = pageFrom(sp.page);

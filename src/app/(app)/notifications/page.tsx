@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { label } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -7,7 +7,7 @@ import { PAGE_SIZE, Pager, pageFrom } from "@/components/pager";
 import { runRemindersNow } from "../settings/actions";
 
 export default async function NotificationsPage({ searchParams }: PageProps<"/notifications">) {
-  const user = await requireUser();
+  const user = await requirePermission("notifications.view");
   const page = pageFrom((await searchParams).page);
   const rows = await query<{ id: string; event: string; channel: string; recipient: string; message: string; status: string; error: string | null; created_at: string }>(
     `SELECT id, event, channel, recipient, message, status, error, to_char(created_at AT TIME ZONE $3, 'DD Mon YYYY HH24:MI') AS created_at
@@ -16,7 +16,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   return (
     <>
       <PageHeader title="Notifications" subtitle="Every automatic WhatsApp and email message, and whether it was sent" action={
-        user.role === "admin" ? <ActionForm action={runRemindersNow}><Submit variant="outline">Run reminders now</Submit></ActionForm> : undefined} />
+        can(user, "notifications.run") ? <ActionForm action={runRemindersNow}><Submit variant="outline">Run reminders now</Submit></ActionForm> : undefined} />
       <Card>
         {rows.length === 0 ? <Empty>No notifications yet.</Empty> : (
           <table className="w-full">

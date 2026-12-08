@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { label } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -7,7 +7,7 @@ import { Card, Empty, PageHeader } from "@/components/ui";
 import { addVendor } from "../packages/actions";
 
 export default async function VendorsPage() {
-  await requireUser();
+  const user = await requirePermission("vendors.view");
   const rows = await query<{ id: string; name: string; type: string; contact: string | null; phone: string | null; email: string | null; notes: string | null }>(
     "SELECT id, name, type, contact, phone, email, notes FROM ops.vendors ORDER BY type, name LIMIT 500");
   return (
@@ -23,7 +23,7 @@ export default async function VendorsPage() {
                   <td className="td">{label(v.type)}</td><td className="td">{v.contact ?? "-"}</td><td className="td">{v.phone ?? "-"}</td><td className="td">{v.email ?? "-"}</td></tr>))}</tbody>
             </table>)}
         </Card>
-        <Card title="Add vendor">
+        {can(user, "vendors.edit") && <Card title="Add vendor">
           <ActionForm action={addVendor} resetOnSuccess className="grid grid-cols-2 gap-3">
             <Field label="Name" name="name" required className="col-span-2" />
             <Field label="Type" name="type" required defaultValue="hotel" options={["hotel", "airline", "transport", "visa", "guide", "other"].map((t) => ({ value: t, label: label(t) }))} />
@@ -33,7 +33,7 @@ export default async function VendorsPage() {
             <Field label="Notes" name="notes" type="textarea" rows={2} className="col-span-2" />
             <div className="col-span-2"><Submit>Add vendor</Submit></div>
           </ActionForm>
-        </Card>
+        </Card>}
       </div>
     </>
   );

@@ -37,7 +37,10 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 | Quotations | Optional quotations across all enquiries |
 | Notifications | Log of every WhatsApp and email message and whether it was sent |
 | Reports | Monthly enquiries, conversion, sales, collected, profit, staff performance, top destinations |
-| Settings (admin) | Staff accounts and message templates |
+| Settings → Integrations | API keys, webhooks to other apps, WhatsApp/email connection, website enquiry form |
+| Settings → Staff | Staff accounts and their role |
+| Settings → Roles & Permissions | Create roles and tick what each role can see and do |
+| Settings → Message Templates | Text of the automatic WhatsApp/email messages |
 
 ## Run with Docker (recommended)
 
@@ -62,11 +65,22 @@ npm run db:seed -- --email you@example.com --password 'YourStrongPass' --name "Y
 npm run dev                 # or: npm run build && npm start
 ```
 
+## Roles and permissions
+
+Every page and every action checks a permission (25 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
+- Nobody can change their own role, or give a role or permission they don't have themselves.
+- A role can't be deleted while staff still use it.
+- Changes take effect on the user's next click.
+
+## API and connecting other apps
+
+A REST API (`/api/v1`) with API keys, outgoing webhooks signed with HMAC, and a public website enquiry form. Everything is set up from **Integrations** in the app. See [docs/API.md](docs/API.md).
+
 ## Automatic notifications
 
 Messages are sent when an enquiry is received and when a payment is received, plus daily trip reminders (2 days before) and passport expiry reminders (60 days before). Templates are edited in **Settings**.
 
-The app POSTs each message as JSON `{ channel, to, message, event }` to `NOTIFY_WEBHOOK_URL` (for example an n8n workflow that sends WhatsApp and email). If it is empty, messages are only logged as "skipped".
+The app POSTs each message as JSON `{ channel, to, message, event }` to the webhook URL set in **Integrations** (or `NOTIFY_WEBHOOK_URL`) (for example an n8n workflow that sends WhatsApp and email). If it is empty, messages are only logged as "skipped".
 
 Run the daily reminders once a day:
 
@@ -90,7 +104,7 @@ Set `DB_DEBUG=true` to log every SQL query with its time.
 
 - One connection pool per process, created on first use; transactions always release their connection.
 - All SQL uses `$1` parameters. Password hashes are never selected outside login.
-- Every page and every server action checks the signed-in user; Settings and staff management are admin-only.
+- Every page, server action and API call checks permissions on the server; hiding a button is never the only protection.
 - Mark as paid and Record payment lock the row, so double clicks can't create two bookings or overpay.
 - Login is rate-limited (8 tries per 15 minutes per IP and email) and gives the same message for a wrong email or password.
 - The Docker image caps the JavaScript heap at 384 MB (`NODE_OPTIONS`). Under sustained load the live heap levels off near 100 MB and the container near 300 MB.

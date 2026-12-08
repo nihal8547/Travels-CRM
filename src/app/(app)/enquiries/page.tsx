@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { date } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
@@ -8,7 +8,7 @@ import { PAGE_SIZE, Pager, first, pageFrom } from "@/components/pager";
 const TABS = [["", "All"], ["new", "New"], ["follow_up", "Follow-up"], ["paid", "Paid"], ["lost", "Lost"]] as const;
 
 export default async function EnquiriesPage({ searchParams }: PageProps<"/enquiries">) {
-  await requireUser();
+  const user = await requirePermission("enquiries.view");
   const sp = await searchParams;
   const status = TABS.some(([v]) => v && v === first(sp.status)) ? first(sp.status) : undefined;
   const q = first(sp.q);
@@ -30,7 +30,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/enquir
 
   return (
     <>
-      <PageHeader title="Enquiries" subtitle="Every enquiry from phone, WhatsApp, walk-in and the website" action={<Link href="/enquiries/new" className="btn">+ New Enquiry</Link>} />
+      <PageHeader title="Enquiries" subtitle="Every enquiry from phone, WhatsApp, walk-in and the website" action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn">+ New Enquiry</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {TABS.map(([v, l]) => (
           <Link key={v} href={v ? `?status=${v}` : "?"} className={`rounded-full border px-3 py-1.5 text-sm ${(status ?? "") === v ? "border-neutral-950 bg-neutral-950 text-white" : "border-neutral-300 bg-white"}`}>{l}</Link>

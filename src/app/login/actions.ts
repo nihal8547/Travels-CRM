@@ -21,8 +21,8 @@ export async function login(_: ActionState, fd: FormData): Promise<ActionState> 
   // Two limits: per IP+email, and per email alone (the IP header can be faked).
   if (tooManyAttempts(key) || tooManyAttempts(`email|${email}`, 20)) return { error: "Too many attempts. Try again in 15 minutes." };
 
-  const user = await queryOne<{ id: string; role: "admin" | "staff"; password_hash: string }>(
-    "SELECT id, role, password_hash FROM auth.users WHERE email = $1 AND active",
+  const user = await queryOne<{ id: string; password_hash: string }>(
+    "SELECT id, password_hash FROM auth.users WHERE email = $1 AND active",
     [email],
   );
   const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
@@ -30,7 +30,7 @@ export async function login(_: ActionState, fd: FormData): Promise<ActionState> 
 
   clearAttempts(key);
   clearAttempts(`email|${email}`);
-  await createSession({ uid: Number(user.id), role: user.role });
+  await createSession({ uid: Number(user.id) });
   redirect("/");
 }
 

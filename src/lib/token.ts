@@ -4,7 +4,9 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "crm_session";
 export const SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours
 
-export type SessionPayload = { uid: number; role: "admin" | "staff" };
+// The token only says who the user is. What they may do is read from the
+// database on each request (roles and permissions).
+export type SessionPayload = { uid: number };
 
 function key() {
   const secret = process.env.SESSION_SECRET;
@@ -25,7 +27,7 @@ export async function decrypt(token: string | undefined): Promise<SessionPayload
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
     if (typeof payload.uid !== "number") return null;
-    return { uid: payload.uid, role: payload.role === "admin" ? "admin" : "staff" };
+    return { uid: payload.uid };
   } catch {
     return null;
   }

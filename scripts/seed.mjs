@@ -21,8 +21,8 @@ try {
   await client.query("BEGIN");
   const hash = await bcrypt.hash(password, 12);
   const { rows: [admin] } = await client.query(
-    `INSERT INTO auth.users (name, email, password_hash, role) VALUES ($1,$2,$3,'admin')
-     ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = 'admin', active = true
+    `INSERT INTO auth.users (name, email, password_hash, role_id) VALUES ($1,$2,$3,(SELECT id FROM auth.roles WHERE name = 'Admin'))
+     ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role_id = EXCLUDED.role_id, active = true
      RETURNING id`,
     [name, email, hash],
   );
@@ -31,7 +31,7 @@ try {
   if (demo) {
     const staffHash = await bcrypt.hash(password, 12);
     const { rows: [staff] } = await client.query(
-      `INSERT INTO auth.users (name, email, password_hash, role) VALUES ('Sana','sana@example.com',$1,'staff')
+      `INSERT INTO auth.users (name, email, password_hash, role_id) VALUES ('Sana','sana@example.com',$1,(SELECT id FROM auth.roles WHERE name = 'Staff'))
        ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [staffHash]);
     const pk = async (n, d, days, price, cost) => (await client.query(
       `INSERT INTO ops.packages (name, destination, days, price, cost) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [n, d, days, price, cost])).rows[0].id;

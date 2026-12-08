@@ -14,5 +14,6 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/cron|_next/static|_next/image|favicon.ico).*)"],
+  // /api routes check their own API key or secret.
+  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico).*)"],
 };

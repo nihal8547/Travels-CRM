@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { money } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -7,7 +7,7 @@ import { Card, Empty, PageHeader } from "@/components/ui";
 import { addPackage, togglePackage } from "./actions";
 
 export default async function PackagesPage() {
-  await requireUser();
+  const user = await requirePermission("packages.view");
   const rows = await query<{ id: string; name: string; destination: string; days: number; price: string; cost: string; active: boolean; description: string | null }>(
     "SELECT id, name, destination, days, price, cost, active, description FROM ops.packages ORDER BY active DESC, name LIMIT 500");
   return (
@@ -24,11 +24,11 @@ export default async function PackagesPage() {
                   <td className="td">{p.destination}</td><td className="td">{p.days}</td>
                   <td className="td font-semibold">{money(p.price)}</td><td className="td">{money(p.cost)}</td>
                   <td className="td">{money(Number(p.price) - Number(p.cost))}</td>
-                  <td className="td"><form action={togglePackage}><input type="hidden" name="id" value={p.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{p.active ? "Hide" : "Show"}</button></form></td>
+                  <td className="td">{can(user, "packages.edit") && <form action={togglePackage}><input type="hidden" name="id" value={p.id} /><button className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{p.active ? "Hide" : "Show"}</button></form>}</td>
                 </tr>))}</tbody>
             </table>)}
         </Card>
-        <Card title="Add package">
+        {can(user, "packages.edit") && <Card title="Add package">
           <ActionForm action={addPackage} resetOnSuccess className="grid grid-cols-2 gap-3">
             <Field label="Name" name="name" required className="col-span-2" />
             <Field label="Destination" name="destination" required />
@@ -38,7 +38,7 @@ export default async function PackagesPage() {
             <Field label="Description" name="description" type="textarea" rows={2} className="col-span-2" />
             <div className="col-span-2"><Submit>Add package</Submit></div>
           </ActionForm>
-        </Card>
+        </Card>}
       </div>
     </>
   );

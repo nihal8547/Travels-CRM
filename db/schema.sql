@@ -1,6 +1,6 @@
 -- Travels CRM database schema (PostgreSQL 14+)
 -- Tables are grouped into schemas by business area.
---   auth    : staff accounts
+--   auth    : roles, staff accounts, API keys
 --   crm     : customers, enquiries, quotations
 --   ops     : packages (price master), vendors, bookings, daily operations
 --   finance : payments
@@ -16,15 +16,55 @@ CREATE SCHEMA IF NOT EXISTS finance;
 CREATE SCHEMA IF NOT EXISTS notify;
 
 -- ---------- auth ----------
+-- Roles: each role has a list of permissions (see src/lib/permissions.ts).
+-- "Admin" is a system role that always has every permission.
+CREATE TABLE IF NOT EXISTS auth.roles (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name        citext      NOT NULL UNIQUE,
+  description text,
+  permissions text[]      NOT NULL DEFAULT '{}',
+  is_system   boolean     NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO auth.roles (name, description, permissions, is_system) VALUES
+  ('Admin', 'Full access to everything', ARRAY[
+    'dashboard.view','enquiries.view','enquiries.edit','enquiries.pay','customers.view','customers.edit',
+    'bookings.view','bookings.edit','payments.view','payments.record','operations.view','operations.edit',
+    'packages.view','packages.edit','vendors.view','vendors.edit','quotations.view','quotations.edit',
+    'notifications.view','notifications.run','reports.view',
+    'staff.manage','roles.manage','templates.manage','integrations.manage'], true)
+ON CONFLICT (name) DO UPDATE SET permissions = EXCLUDED.permissions, is_system = true;
+
+INSERT INTO auth.roles (name, description, permissions) VALUES
+  ('Staff', 'Daily work: enquiries, payments, bookings and operations', ARRAY[
+    'dashboard.view','enquiries.view','enquiries.edit','enquiries.pay','customers.view','customers.edit',
+    'bookings.view','bookings.edit','payments.view','payments.record','operations.view','operations.edit',
+    'packages.view','vendors.view','vendors.edit','quotations.view','quotations.edit','notifications.view','reports.view'])
+ON CONFLICT (name) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS auth.users (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name          text        NOT NULL,
   email         citext      NOT NULL UNIQUE,
   password_hash text        NOT NULL,
-  role          text        NOT NULL DEFAULT 'staff' CHECK (role IN ('admin','staff')),
+  role_id       bigint      NOT NULL REFERENCES auth.roles(id) ON DELETE RESTRICT,
   active        boolean     NOT NULL DEFAULT true,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Upgrade from the first version, which had a fixed admin/staff "role" column.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'auth' AND table_name = 'users' AND column_name = 'role') THEN
+    ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS role_id bigint REFERENCES auth.roles(id) ON DELETE RESTRICT;
+    UPDATE auth.users u SET role_id = r.id FROM auth.roles r
+     WHERE u.role_id IS NULL AND r.name = CASE u.role WHEN 'admin' THEN 'Admin' ELSE 'Staff' END;
+    ALTER TABLE auth.users ALTER COLUMN role_id SET NOT NULL;
+    ALTER TABLE auth.users DROP COLUMN role;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS users_role_idx ON auth.users (role_id);
 
 -- ---------- crm ----------
 CREATE TABLE IF NOT EXISTS crm.customers (
@@ -173,3 +213,41 @@ INSERT INTO notify.settings (event, enabled, template) VALUES
   ('trip_reminder',    true, 'Hi {name}, a reminder that your {destination} trip starts on {date}. Have a great journey!'),
   ('passport_expiry',  true, 'Hi {name}, your passport expires on {date}. Please renew it before your next trip.')
 ON CONFLICT (event) DO NOTHING;
+
+-- ---------- integrations ----------
+-- API keys for other systems. Only a SHA-256 hash of the key is stored;
+-- the full key is shown once when it is created.
+CREATE TABLE IF NOT EXISTS auth.api_keys (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name         text        NOT NULL,
+  key_prefix   text        NOT NULL,
+  key_hash     text        NOT NULL UNIQUE,
+  -- read: read data, write: read and change data, form: only create website enquiries
+  scope        text        NOT NULL DEFAULT 'read' CHECK (scope IN ('read','write','form')),
+  created_by   bigint      REFERENCES auth.users(id) ON DELETE SET NULL,
+  last_used_at timestamptz,
+  revoked_at   timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- Outgoing webhooks: other apps are told when something happens here.
+CREATE TABLE IF NOT EXISTS notify.webhooks (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name        text        NOT NULL,
+  url         text        NOT NULL CHECK (url ~ '^https?://'),
+  secret      text        NOT NULL,
+  events      text[]      NOT NULL,
+  active      boolean     NOT NULL DEFAULT true,
+  last_status text,
+  last_error  text,
+  last_at     timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- App-wide connection settings edited from the Integrations page
+-- (for example the WhatsApp/email notification webhook).
+CREATE TABLE IF NOT EXISTS notify.config (
+  key        text PRIMARY KEY,
+  value      text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

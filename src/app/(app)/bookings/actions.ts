@@ -1,33 +1,17 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/dal";
-import { query, queryOne, transaction } from "@/lib/db";
-import { str, num, dateStr, oneOf, id, errorMessage, type ActionState } from "@/lib/forms";
+import { requirePermission } from "@/lib/dal";
+import { query, queryOne } from "@/lib/db";
+import * as svc from "@/lib/services/bookings";
+import { str, dateStr, oneOf, id, errorMessage, type ActionState } from "@/lib/forms";
 
-const METHODS = ["cash", "card", "bank_transfer", "online", "other"] as const;
 const OP_TYPES = ["pickup", "departure", "arrival", "hotel", "visa", "other"] as const;
 
 export async function addPayment(_: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await requireUser();
+  const user = await requirePermission("payments.record");
   try {
     const bookingId = id(fd.get("booking_id"));
-    const amount = num(fd, "amount", { required: true, min: 0.01 })!;
-    const method = oneOf(fd, "method", METHODS);
-    const reference = str(fd, "reference", { max: 120 });
-    // Lock the booking row so two payments at once can't overpay.
-    const err = await transaction(async (c) => {
-      const { rows: [b] } = await c.query<{ balance: string; status: string }>(
-        `SELECT b.status, b.total_amount - coalesce((SELECT sum(amount) FROM finance.payments WHERE booking_id = b.id),0) AS balance
-           FROM ops.bookings b WHERE b.id = $1 FOR UPDATE`, [bookingId]);
-      if (!b) return "Booking not found.";
-      if (b.status === "cancelled") return "This booking is cancelled.";
-      if (amount > Number(b.balance) + 0.001) return `Amount is more than the balance (${b.balance}).`;
-      await c.query(
-        "INSERT INTO finance.payments (booking_id, amount, method, reference, received_by) VALUES ($1,$2,$3,$4,$5)",
-        [bookingId, amount, method, reference, user.id]);
-      return null;
-    });
-    if (err) return { error: err };
+    await svc.addPayment(bookingId, fd, user.id);
     revalidatePath(`/bookings/${bookingId}`);
     return { ok: "Payment recorded." };
   } catch (e) {
@@ -36,15 +20,14 @@ export async function addPayment(_: ActionState, fd: FormData): Promise<ActionSt
 }
 
 export async function setBookingStatus(fd: FormData) {
-  await requireUser();
+  await requirePermission("bookings.edit");
   const bid = id(fd.get("id"));
-  const status = oneOf(fd, "status", ["confirmed", "completed", "cancelled"] as const);
-  await query("UPDATE ops.bookings SET status = $2 WHERE id = $1", [bid, status]);
+  await svc.setBookingStatus(bid, oneOf(fd, "status", svc.BOOKING_STATUSES));
   revalidatePath(`/bookings/${bid}`);
 }
 
 export async function addOperation(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireUser();
+  await requirePermission("operations.edit");
   try {
     const bookingId = str(fd, "booking_id") ? id(fd.get("booking_id")) : null;
     const opTime = str(fd, "op_time", { max: 5 });
@@ -65,7 +48,7 @@ export async function addOperation(_: ActionState, fd: FormData): Promise<Action
 }
 
 export async function toggleOperation(fd: FormData) {
-  await requireUser();
+  await requirePermission("operations.edit");
   const row = await queryOne<{ booking_id: string | null }>(
     `UPDATE ops.operations SET status = CASE WHEN status = 'done' THEN 'pending' ELSE 'done' END
       WHERE id = $1 RETURNING booking_id`, [id(fd.get("id"))]);

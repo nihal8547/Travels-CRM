@@ -1,11 +1,11 @@
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { money, todayISO } from "@/lib/format";
 import { Card, Empty, PageHeader, Stat } from "@/components/ui";
 import { first } from "@/components/pager";
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  await requireUser();
+  await requirePermission("reports.view");
   const raw = first((await searchParams).month);
   const month = raw && /^\d{4}-\d{2}$/.test(raw) ? raw : todayISO().slice(0, 7);
   const start = `${month}-01`;

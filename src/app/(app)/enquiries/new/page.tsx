@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { getStaff, asOptions } from "@/lib/lookups";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
@@ -6,7 +6,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { createEnquiry } from "../actions";
 
 export default async function NewEnquiryPage() {
-  const user = await requireUser();
+  const user = await requirePermission("enquiries.edit");
   const staff = await getStaff();
   return (
     <>

@@ -1,0 +1,22 @@
+// All permissions in the app, grouped for the Roles page.
+// Shared by server and client code (no server-only imports here).
+export const PERMISSION_GROUPS = [
+  { area: "Dashboard", items: [["dashboard.view", "See dashboard"]] },
+  { area: "Enquiries", items: [["enquiries.view", "See enquiries"], ["enquiries.edit", "Add and update enquiries"], ["enquiries.pay", "Mark enquiries as paid"]] },
+  { area: "Customers", items: [["customers.view", "See customers"], ["customers.edit", "Edit customer details"]] },
+  { area: "Bookings", items: [["bookings.view", "See bookings"], ["bookings.edit", "Change booking status"]] },
+  { area: "Payments", items: [["payments.view", "See payments"], ["payments.record", "Record payments"]] },
+  { area: "Daily Operations", items: [["operations.view", "See operations"], ["operations.edit", "Add and complete tasks"]] },
+  { area: "Price Master", items: [["packages.view", "See packages and prices"], ["packages.edit", "Add and hide packages"]] },
+  { area: "Vendors", items: [["vendors.view", "See vendors"], ["vendors.edit", "Add vendors"]] },
+  { area: "Quotations", items: [["quotations.view", "See quotations"], ["quotations.edit", "Add and update quotations"]] },
+  { area: "Notifications", items: [["notifications.view", "See notification log"], ["notifications.run", "Run reminders now"]] },
+  { area: "Reports", items: [["reports.view", "See reports"]] },
+  { area: "Settings", items: [["staff.manage", "Manage staff accounts"], ["roles.manage", "Manage roles and permissions"], ["templates.manage", "Edit message templates"], ["integrations.manage", "Manage API keys, webhooks and connections"]] },
+] as const;
+
+export type Permission = (typeof PERMISSION_GROUPS)[number]["items"][number][0];
+export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((g) => g.items.map((i) => i[0])) as Permission[];
+export function isPermission(v: string): v is Permission {
+  return (ALL_PERMISSIONS as string[]).includes(v);
+}

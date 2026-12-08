@@ -42,6 +42,12 @@ export function ActionForm({
         </p>
       )}
       {state?.ok && !pending && <p className="col-span-full mt-2 text-sm text-neutral-600">{state.ok}</p>}
+      {state?.secret && !pending && (
+        <div className="col-span-full mt-2 rounded-lg border border-neutral-950 bg-neutral-950 p-3 text-white">
+          <p className="mb-1 text-xs text-neutral-300">Copy this now. It will not be shown again.</p>
+          <code data-testid="secret" className="block select-all break-all font-mono text-sm">{state.secret}</code>
+        </div>
+      )}
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/dal";
+import { requirePermission, can } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { getPackages, getStaff, asOptions } from "@/lib/lookups";
 import { date, money, label, todayISO } from "@/lib/format";
@@ -10,7 +10,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { addQuotation, markPaid, setQuotationStatus, updateEnquiry } from "../actions";
 
 export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]">) {
-  await requireUser();
+  const user = await requirePermission("enquiries.view");
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
 
@@ -45,7 +45,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               <dt className="text-neutral-500">Budget</dt><dd>{e.budget ? money(e.budget) : "-"}</dd>
             </dl>
           </Card>
-          {e.status !== "paid" && (
+          {e.status !== "paid" && can(user, "enquiries.edit") && (
             <Card title="Update status">
               <ActionForm action={updateEnquiry} className="grid grid-cols-2 gap-4">
                 <input type="hidden" name="id" value={e.id} />
@@ -66,7 +66,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               <p className="text-sm">This enquiry was paid and turned into a booking.</p>
               <Link href={`/bookings/${booking.id}`} className="btn mt-3">Open booking #{booking.id}</Link>
             </Card>
-          ) : e.status !== "lost" && (
+          ) : e.status !== "lost" && can(user, "enquiries.pay") && (
             <Card title="Mark as paid">
               <p className="mb-4 text-sm text-neutral-500">Records the payment and creates the booking in one step.</p>
               <ActionForm action={markPaid} className="grid grid-cols-2 gap-4">
@@ -85,7 +85,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
             </Card>
           )}
 
-          <details className="card p-5" open={quotes.length > 0}>
+          {can(user, "quotations.view") && <details className="card p-5" open={quotes.length > 0}>
             <summary className="cursor-pointer text-[15px] font-semibold">Quotations <span className="text-xs font-normal text-neutral-500">(optional)</span></summary>
             <div className="mt-4 space-y-3">
               {quotes.map((q) => (
@@ -95,23 +95,23 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
                     {q.details && <p className="text-xs text-neutral-500">{q.details}</p>}
                   </div>
                   <Badge value={q.status} />
-                  <form action={setQuotationStatus} className="flex gap-1">
+                  {can(user, "quotations.edit") && <form action={setQuotationStatus} className="flex gap-1">
                     <input type="hidden" name="id" value={q.id} />
                     {(["sent", "approved", "rejected"] as const).filter((s) => s !== q.status).map((s) => (
                       <button key={s} name="status" value={s} className="rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100">{label(s)}</button>
                     ))}
-                  </form>
+                  </form>}
                 </div>
               ))}
-              <ActionForm action={addQuotation} resetOnSuccess className="grid grid-cols-2 gap-3 border-t border-neutral-100 pt-3">
+              {can(user, "quotations.edit") && <ActionForm action={addQuotation} resetOnSuccess className="grid grid-cols-2 gap-3 border-t border-neutral-100 pt-3">
                 <input type="hidden" name="enquiry_id" value={e.id} />
                 <Field label="Title" name="title" id="q_title" required placeholder="e.g. Dubai 4 nights, 4 pax" />
                 <Field label="Amount" name="amount" id="q_amount" type="number" min={0} step="0.01" required />
                 <Field label="Details" name="details" id="q_details" type="textarea" rows={2} className="col-span-2" />
                 <div className="col-span-2"><Submit variant="outline">Add quotation</Submit></div>
-              </ActionForm>
+              </ActionForm>}
             </div>
-          </details>
+          </details>}
         </div>
       </div>
     </>

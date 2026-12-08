@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { date } from "@/lib/format";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { PAGE_SIZE, Pager, first, pageFrom } from "@/components/pager";
 
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
-  await requireUser();
+  await requirePermission("customers.view");
   const sp = await searchParams;
   const q = first(sp.q);
   const page = pageFrom(sp.page);

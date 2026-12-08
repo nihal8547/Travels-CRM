@@ -1,11 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { queryOne } from "@/lib/db";
 import { str, dateStr, id, errorMessage, type ActionState } from "@/lib/forms";
 
 export async function updateCustomer(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireUser();
+  await requirePermission("customers.edit");
   try {
     const cid = id(fd.get("id"));
     const row = await queryOne(

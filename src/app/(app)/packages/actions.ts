@@ -1,11 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/dal";
+import { requirePermission } from "@/lib/dal";
 import { query } from "@/lib/db";
 import { str, num, oneOf, id, errorMessage, type ActionState } from "@/lib/forms";
 
 export async function addPackage(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireUser();
+  await requirePermission("packages.edit");
   try {
     await query("INSERT INTO ops.packages (name, destination, days, price, cost, description) VALUES ($1,$2,$3,$4,$5,$6)", [
       str(fd, "name", { required: true, max: 120 }), str(fd, "destination", { required: true, max: 120 }),
@@ -16,14 +16,14 @@ export async function addPackage(_: ActionState, fd: FormData): Promise<ActionSt
 }
 
 export async function togglePackage(fd: FormData) {
-  await requireUser();
+  await requirePermission("packages.edit");
   await query("UPDATE ops.packages SET active = NOT active WHERE id = $1", [id(fd.get("id"))]);
   revalidatePath("/packages");
 }
 
 const VENDOR_TYPES = ["hotel", "airline", "transport", "visa", "guide", "other"] as const;
 export async function addVendor(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireUser();
+  await requirePermission("vendors.edit");
   try {
     await query("INSERT INTO ops.vendors (name, type, contact, phone, email, notes) VALUES ($1,$2,$3,$4,$5,$6)", [
       str(fd, "name", { required: true, max: 120 }), oneOf(fd, "type", VENDOR_TYPES), str(fd, "contact", { max: 120 }),
