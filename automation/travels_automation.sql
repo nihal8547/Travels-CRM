@@ -564,3 +564,16 @@ LANGUAGE sql STABLE AS $$
      LIMIT 50 OFFSET (greatest(page, 1) - 1) * 50
   ) r;
 $$;
+
+-- Housekeeping, run by the nightly sync: old event ids (repeats older than this are no longer
+-- possible) and finished messages older than a year.
+CREATE OR REPLACE FUNCTION auto.cleanup() RETURNS integer
+LANGUAGE plpgsql AS $$
+DECLARE n integer; m integer;
+BEGIN
+  DELETE FROM auto.events WHERE received_at < now() - interval '60 days';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  DELETE FROM auto.messages WHERE status IN ('sent','skipped','cancelled','failed') AND created_at < now() - interval '1 year';
+  GET DIAGNOSTICS m = ROW_COUNT;
+  RETURN n + m;
+END $$;
