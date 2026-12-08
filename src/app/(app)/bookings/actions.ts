@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import * as svc from "@/lib/services/bookings";
-import { sendAutomationEvent } from "@/lib/automation";
+import { sendAutomationEvent, sendInvoiceNow, automationConnected, AutomationError } from "@/lib/automation";
 import { str, dateStr, oneOf, id, errorMessage, type ActionState } from "@/lib/forms";
 import { logActivity, userActor } from "@/lib/audit";
 
@@ -20,6 +20,20 @@ export async function addPayment(_: ActionState, fd: FormData): Promise<ActionSt
     return { ok: "Payment recorded." };
   } catch (e) {
     return { error: errorMessage(e) };
+  }
+}
+
+export async function sendInvoice(_: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requirePermission("bookings.edit");
+  try {
+    const bookingId = id(fd.get("booking_id"));
+    if (!(await automationConnected())) return { error: "WhatsApp automation is not connected (Settings > Integrations)." };
+    const queued = await sendInvoiceNow(bookingId);
+    if (!queued) return { error: "Not sent: the customer has no WhatsApp number, or the Invoice message is turned off in Message Templates." };
+    logActivity(userActor(user), "update", "booking", bookingId, `Sent the invoice of booking #${bookingId} on WhatsApp`);
+    return { ok: "Invoice is on its way on WhatsApp." };
+  } catch (e) {
+    return { error: e instanceof AutomationError ? e.message : errorMessage(e) };
   }
 }
 

@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { queryOne } from "./db";
 import { getConfig } from "./config";
+import { invoicePdf } from "./pdf";
 
 // WhatsApp and email automation runs in n8n (Evolution API for WhatsApp) with its own
 // database. The CRM only tells n8n what happened; n8n plans and sends every message.
@@ -12,7 +13,10 @@ import { getConfig } from "./config";
 
 export type AutomationEvent =
   | "enquiry.created" | "payment.received" | "booking.created" | "booking.updated"
-  | "booking.cancelled" | "customer.updated";
+  | "booking.cancelled" | "customer.updated" | "invoice.send";
+
+// Events whose WhatsApp message carries the booking's invoice PDF.
+const WITH_INVOICE = new Set<string>(["payment.received", "booking.created", "invoice.send"]);
 
 export class AutomationError extends Error {}
 
@@ -79,7 +83,13 @@ export async function buildPayload(type: AutomationEvent | "sync", ref: { bookin
     row = await queryOne(`SELECT ${CUSTOMER_SQL} AS customer FROM crm.customers c WHERE c.id = $1`, [ref.customerId]);
   }
   if (!row) return null;
-  return { event_id: randomUUID(), type, ...row };
+  // The invoice travels inside the event (base64), so n8n never needs to reach the CRM to fetch it.
+  let invoice: { file_name: string; base64: string } | undefined;
+  if (ref.bookingId && WITH_INVOICE.has(type)) {
+    const pdf = await invoicePdf(ref.bookingId);
+    if (pdf) invoice = { file_name: pdf.fileName, base64: Buffer.from(pdf.bytes).toString("base64") };
+  }
+  return { event_id: randomUUID(), type, ...row, ...(invoice ? { invoice } : {}) };
 }
 
 // Call inside after(): never blocks the user. One retry with the same event_id,
@@ -96,6 +106,16 @@ export async function sendAutomationEvent(type: AutomationEvent, ref: { bookingI
       console.error(`[automation] ${type} not delivered (the nightly sync will catch up):`, e2 instanceof Error ? e2.message : e2);
     }
   }
+}
+
+// "Send invoice on WhatsApp" button: waits for n8n and reports how many messages were queued.
+export async function sendInvoiceNow(bookingId: number) {
+  const payload = await buildPayload("invoice.send", { bookingId });
+  if (!payload) throw new AutomationError("Booking not found.");
+  const r = (await post("events", payload)) as { r?: { ok?: boolean; queued?: number; error?: string } } | null;
+  const res = r?.r ?? (r as { ok?: boolean; queued?: number; error?: string } | null);
+  if (!res?.ok) throw new AutomationError(res?.error ?? "n8n did not accept the invoice.");
+  return res.queued ?? 0;
 }
 
 export type ControlAction = "status" | "connect" | "disconnect" | "test" | "config" | "save_settings" | "save_template" | "history";

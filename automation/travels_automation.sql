@@ -80,6 +80,10 @@ CREATE INDEX IF NOT EXISTS messages_due_idx  ON auto.messages (send_at) WHERE st
 CREATE INDEX IF NOT EXISTS messages_trip_idx ON auto.messages (trip_id);
 CREATE INDEX IF NOT EXISTS messages_created_idx ON auto.messages (created_at DESC);
 
+-- Attachment (the invoice PDF, base64). Cleared once the message is sent.
+ALTER TABLE auto.messages ADD COLUMN IF NOT EXISTS media_b64 text;
+ALTER TABLE auto.messages ADD COLUMN IF NOT EXISTS media_name text;
+
 CREATE TABLE IF NOT EXISTS auto.send_log (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   message_id  bigint REFERENCES auto.messages(id) ON DELETE SET NULL,
@@ -124,7 +128,9 @@ INSERT INTO auto.templates (key, audience, title, subject, body, anchor, day_off
   ('enquiry_thanks', 'traveller', 'Thank you for your enquiry', 'Thank you for your enquiry',
    E'Hi {name}, thank you for your enquiry about {destination}. Our team will contact you shortly.\n\n- {company}', 'instant', 0, NULL, 0, false, 10),
   ('booking_confirmed', 'traveller', 'Booking confirmed', 'Your trip is confirmed',
-   E'Hi {name}, your {destination} trip on {date} is confirmed. Booking #{booking}.\nTotal: {total} | Paid: {paid} | Balance: {balance}\n\nThank you for choosing {company}.', 'instant', 0, NULL, 0, false, 20),
+   E'Hi {name}, your {destination} trip on {date} is confirmed. Booking #{booking}.\nTotal: {total} | Paid: {paid} | Balance: {balance}{invoice_line}\n\nThank you for choosing {company}.', 'instant', 0, NULL, 0, false, 20),
+  ('invoice', 'traveller', 'Invoice (sent from the booking page)', 'Your invoice',
+   E'Hi {name}, here is your invoice for the {destination} trip on {date} (Booking #{booking}).\nTotal: {total} | Paid: {paid} | Balance: {balance}\n\n- {company}', 'instant', 0, NULL, 0, false, 25),
   ('trip_7d', 'traveller', 'Trip in 7 days (documents)', 'Your trip is one week away',
    E'Hi {name}, your {destination} trip starts on {date}, one week from now.\nPlease keep ready: passport, visa, tickets and ID. Reply here if you need any help.\n\n- {company}', 'start', -7, '10:00', 0, false, 30),
   ('balance_due', 'traveller', 'Balance reminder', 'Balance due for your trip',
@@ -152,6 +158,9 @@ INSERT INTO auto.templates (key, audience, title, subject, body, anchor, day_off
   ('staff_send_failed', 'staff', 'Staff: message failed', 'A message failed',
    E'A message could not be sent after 3 tries.\nTo: {name} ({to})\nMessage: {failed_title}\nError: {error}', 'job', 0, NULL, 0, true, 220)
 ON CONFLICT (key) DO NOTHING;
+-- Older databases: add the invoice line to the confirmation if its text was never edited.
+UPDATE auto.templates SET body = E'Hi {name}, your {destination} trip on {date} is confirmed. Booking #{booking}.\nTotal: {total} | Paid: {paid} | Balance: {balance}{invoice_line}\n\nThank you for choosing {company}.'
+ WHERE key = 'booking_confirmed' AND body = E'Hi {name}, your {destination} trip on {date} is confirmed. Booking #{booking}.\nTotal: {total} | Paid: {paid} | Balance: {balance}\n\nThank you for choosing {company}.';
 
 -- ---------- helpers ----------
 CREATE OR REPLACE FUNCTION auto.setting(k text) RETURNS text
@@ -307,6 +316,14 @@ END $$;
 -- Payload: {event_id, type, customer:{id,name,phone,email,passport_expiry},
 --           booking:{id,destination,start_date,end_date,pickup_at,pax,total,paid,status},
 --           enquiry:{id,destination,notes}, payment:{amount}}
+-- Puts the invoice PDF on a queued message (WhatsApp and email copies) that has not gone out yet.
+CREATE OR REPLACE FUNCTION auto.attach_invoice(key text, inv jsonb) RETURNS void
+LANGUAGE sql AS $$
+  UPDATE auto.messages SET media_b64 = inv->>'base64', media_name = left(coalesce(nullif(inv->>'file_name', ''), 'invoice.pdf'), 100)
+   WHERE dedupe_key IN (key || ':whatsapp', key || ':email') AND status = 'pending'
+     AND inv->>'base64' IS NOT NULL AND length(inv->>'base64') <= 7000000;
+$$;
+
 CREATE OR REPLACE FUNCTION auto.ingest_event(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -315,10 +332,13 @@ DECLARE
   c_id bigint; t_id bigint; old auto.trips; t auto.trips; c auto.contacts;
   n integer := 0; v jsonb;
 BEGIN
-  IF ev IS NULL OR typ IS NULL OR typ NOT IN ('enquiry.created','payment.received','booking.created','booking.updated','booking.cancelled','customer.updated','sync') THEN
+  IF ev IS NULL OR typ IS NULL OR typ NOT IN ('enquiry.created','payment.received','booking.created','booking.updated','booking.cancelled','customer.updated','invoice.send','sync') THEN
     RETURN jsonb_build_object('ok', false, 'error', 'invalid event');
   END IF;
-  INSERT INTO auto.events (event_id, type, payload) VALUES (ev, typ, p) ON CONFLICT DO NOTHING;
+  IF typ = 'invoice.send' AND p->'invoice'->>'base64' IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'invoice missing');
+  END IF;
+  INSERT INTO auto.events (event_id, type, payload) VALUES (ev, typ, p - 'invoice') ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN jsonb_build_object('ok', true, 'duplicate', true); END IF;
 
   IF cu IS NOT NULL AND cu->>'id' IS NOT NULL THEN
@@ -355,6 +375,10 @@ BEGIN
   ELSIF typ IN ('payment.received','booking.created') AND t_id IS NOT NULL THEN
     -- One confirmation per booking, even if several payments come in.
     n := n + auto.queue_traveller('booking_confirmed', c_id, t_id, now(), 'trip:' || t_id || ':booking_confirmed');
+    PERFORM auto.attach_invoice('trip:' || t_id || ':booking_confirmed', p->'invoice');
+  ELSIF typ = 'invoice.send' AND t_id IS NOT NULL THEN
+    n := n + auto.queue_traveller('invoice', c_id, t_id, now(), 'evt:' || ev || ':invoice');
+    PERFORM auto.attach_invoice('evt:' || ev || ':invoice', p->'invoice');
   ELSIF typ = 'booking.updated' AND t_id IS NOT NULL AND old.id IS NOT NULL AND t.status = 'confirmed'
         AND old.start_date IS DISTINCT FROM t.start_date THEN
     -- Only a new travel date is announced; a new pickup time is in the day-before message and the pickup reminder.
@@ -368,8 +392,9 @@ END $$;
 
 -- Claims due messages for sending (safe with parallel runs) and returns them rendered.
 -- Messages that should no longer go out are marked skipped here.
-CREATE OR REPLACE FUNCTION auto.claim_due(max_rows integer DEFAULT 20)
-RETURNS TABLE (id bigint, channel text, to_addr text, subject text, body text, instance text, email_from text)
+DROP FUNCTION IF EXISTS auto.claim_due(integer);
+CREATE FUNCTION auto.claim_due(max_rows integer DEFAULT 20)
+RETURNS TABLE (id bigint, channel text, to_addr text, subject text, body text, instance text, email_from text, media_b64 text, media_name text)
 LANGUAGE plpgsql AS $$
 DECLARE m record; c auto.contacts; t auto.trips; tp auto.templates; v jsonb; addr text; reason text;
 BEGIN
@@ -393,7 +418,7 @@ BEGIN
     ELSIF m.template_key = 'passport_expiry' AND c.passport_expiry::text <> split_part(m.dedupe_key, ':', 3) THEN reason := 'passport date changed';
     END IF;
     IF reason IS NOT NULL THEN
-      UPDATE auto.messages SET status = 'skipped', last_error = reason WHERE auto.messages.id = m.id;
+      UPDATE auto.messages SET status = 'skipped', last_error = reason, media_b64 = NULL WHERE auto.messages.id = m.id;
       CONTINUE;
     END IF;
 
@@ -405,7 +430,8 @@ BEGIN
       'booking', coalesce(t.crm_booking_id::text, ''),
       'pickup_time', coalesce(to_char(t.pickup_at AT TIME ZONE auto.setting('timezone'), 'HH24:MI'), ''),
       'pickup_line', CASE WHEN t.pickup_at IS NOT NULL THEN E'\nPickup: ' || to_char(t.pickup_at AT TIME ZONE auto.setting('timezone'), 'DD Mon, HH24:MI') ELSE '' END,
-      'total', auto.fmt_money(t.total), 'paid', auto.fmt_money(t.paid), 'balance', auto.fmt_money(t.total - t.paid)
+      'total', auto.fmt_money(t.total), 'paid', auto.fmt_money(t.paid), 'balance', auto.fmt_money(t.total - t.paid),
+      'invoice_line', CASE WHEN m.media_b64 IS NOT NULL THEN E'\nYour invoice is attached.' ELSE '' END
     ) || m.vars;
 
     UPDATE auto.messages SET status = 'sending', attempts = attempts + 1, locked_at = now() WHERE auto.messages.id = m.id;
@@ -414,6 +440,7 @@ BEGIN
     body := auto.render(coalesce(m.body_override, tp.body), v);
     instance := auto.setting('wa_instance');
     email_from := auto.setting('email_from');
+    media_b64 := m.media_b64; media_name := m.media_name;
     RETURN NEXT;
   END LOOP;
 END $$;
@@ -431,12 +458,12 @@ BEGIN
   INSERT INTO auto.send_log (message_id, channel, to_addr, body, ok, provider_id, error)
   VALUES (m.id, m.channel, addr, coalesce(sent_body, ''), ok, provider, left(err, 500));
   IF ok THEN
-    UPDATE auto.messages SET status = 'sent', sent_at = now(), provider_id = provider, last_error = NULL, locked_at = NULL WHERE id = m.id;
+    UPDATE auto.messages SET status = 'sent', sent_at = now(), provider_id = provider, last_error = NULL, locked_at = NULL, media_b64 = NULL WHERE id = m.id;
   ELSIF m.attempts < 3 THEN
     UPDATE auto.messages SET status = 'pending', locked_at = NULL, last_error = left(err, 500),
       send_at = now() + make_interval(mins => 10 * m.attempts) WHERE id = m.id;
   ELSE
-    UPDATE auto.messages SET status = 'failed', locked_at = NULL, last_error = left(err, 500) WHERE id = m.id;
+    UPDATE auto.messages SET status = 'failed', locked_at = NULL, last_error = left(err, 500), media_b64 = NULL WHERE id = m.id;
     SELECT * INTO tp FROM auto.templates WHERE key = m.template_key;
     IF tp.audience = 'traveller' THEN
       PERFORM auto.queue_staff('staff_send_failed', 'failed:' || m.id,
