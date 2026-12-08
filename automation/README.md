@@ -44,3 +44,11 @@ No traveller messages are sent during quiet hours (default 21:00 to 08:00, Asia/
 | Travels SMTP | SMTP | Mailbox used for email alerts |
 | Travels CRM Secret | Header Auth | Name `x-travels-secret`, value = CRM `AUTOMATION_SECRET` |
 | Header Auth account | Header Auth | Existing Evolution API key (`apikey`) |
+
+## Invoice PDF
+
+`payment.received` / `booking.created` (and `invoice.send`, from the **Send invoice on WhatsApp** button on a booking)
+carry the booking's invoice PDF as `invoice: { file_name, base64 }`. n8n never fetches anything from the CRM.
+`auto.attach_invoice` puts it on the queued booking confirmation (or the `invoice` message); the Send Queue then uses
+Evolution `sendMedia` (WhatsApp document) instead of `sendText`, and attaches it to the email. The PDF is not stored in
+`auto.events` and is cleared from the message once it is sent.
