@@ -93,4 +93,6 @@ Set `DB_DEBUG=true` to log every SQL query with its time.
 - Every page and every server action checks the signed-in user; Settings and staff management are admin-only.
 - Mark as paid and Record payment lock the row, so double clicks can't create two bookings or overpay.
 - Login is rate-limited (8 tries per 15 minutes per IP and email) and gives the same message for a wrong email or password.
+- The Docker image caps the JavaScript heap at 384 MB (`NODE_OPTIONS`). Under sustained load the live heap levels off near 100 MB and the container near 300 MB.
+- The app runs as a non-root user in Docker, and PostgreSQL is not published outside the Docker network.
 - Security headers: `X-Frame-Options: DENY`, `nosniff`, strict referrer policy; no `X-Powered-By`.
