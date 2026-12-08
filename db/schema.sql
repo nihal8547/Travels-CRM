@@ -34,7 +34,7 @@ INSERT INTO auth.roles (name, description, permissions, is_system) VALUES
     'packages.view','packages.edit','vendors.view','vendors.edit','quotations.view','quotations.edit',
     'notifications.view','notifications.run','reports.view',
     'visas.view','visas.edit','documents.view','documents.edit','expenses.view','expenses.edit',
-    'commissions.view','commissions.manage','audit.view','data.export','backup.manage','company.manage',
+    'commissions.view','commissions.manage','audit.view','data.export','backup.manage','company.manage','accounts.view','accounts.edit',
     'staff.manage','roles.manage','templates.manage','integrations.manage'], true)
 ON CONFLICT (name) DO UPDATE SET permissions = EXCLUDED.permissions, is_system = true;
 
@@ -366,3 +366,26 @@ BEGIN
     INSERT INTO notify.config (key, value) VALUES ('upgrade_perms_v3', 'done');
   END IF;
 END $$;
+
+-- ---------- accounts: office (general) expenses ----------
+-- Business costs not tied to one booking: rent, salaries, bills, marketing...
+-- Vendor costs for a booking stay in finance.expenses.
+CREATE TABLE IF NOT EXISTS finance.office_expenses (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  spent_on    date          NOT NULL,
+  category    text          NOT NULL CHECK (category IN ('rent','salary','utilities','marketing','office','transport','bank_fees','government','tax','other')),
+  payee       text,
+  description text,
+  amount      numeric(12,2) NOT NULL CHECK (amount > 0),
+  due_on      date,
+  paid        boolean       NOT NULL DEFAULT false,
+  paid_on     date,
+  method      text          CHECK (method IN ('cash','card','bank_transfer','online','other')),
+  reference   text,
+  created_by  bigint        REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at  timestamptz   NOT NULL DEFAULT now(),
+  CHECK (paid = (paid_on IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS office_expenses_spent_idx ON finance.office_expenses (spent_on DESC);
+CREATE INDEX IF NOT EXISTS office_expenses_unpaid_idx ON finance.office_expenses (due_on) WHERE NOT paid;
+CREATE INDEX IF NOT EXISTS expenses_unpaid_idx ON finance.expenses (booking_id) WHERE NOT paid;

@@ -7,7 +7,7 @@ import { isRealDate } from "@/lib/forms";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { PAGE_SIZE, Pager, first, pageFrom } from "@/components/pager";
 
-const ENTITIES = ["enquiry", "customer", "booking", "operation", "quotation", "visa", "document", "expense", "commission", "package", "vendor", "user", "role", "template", "api_key", "webhook", "settings", "backup", "export"] as const;
+const ENTITIES = ["enquiry", "customer", "booking", "operation", "quotation", "visa", "document", "expense", "office_expense", "commission", "package", "vendor", "user", "role", "template", "api_key", "webhook", "settings", "backup", "export"] as const;
 const LINKS: Record<string, string> = { enquiry: "/enquiries/", customer: "/customers/", booking: "/bookings/", visa: "/visas/", expense: "/bookings/" };
 
 export default async function ActivityPage({ searchParams }: PageProps<"/activity">) {
