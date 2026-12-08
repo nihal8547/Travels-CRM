@@ -3,9 +3,8 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { requirePermission, type CurrentUser } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
-import { runReminders } from "@/lib/reminders";
 import { isPermission } from "@/lib/permissions";
-import { str, oneOf, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
+import { str, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
 
 // A user may only hand out roles that are not stronger than their own role,
 // so nobody can give themselves (or a friend) more access than they have.
@@ -58,26 +57,6 @@ export async function toggleUser(fd: FormData) {
     `UPDATE auth.users u SET active = NOT u.active FROM auth.roles r
       WHERE u.id = $1 AND r.id = u.role_id AND r.permissions <@ $2::text[]`, [uid, me.permissions]);
   revalidatePath("/settings");
-}
-
-export async function saveTemplate(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePermission("templates.manage");
-  try {
-    const event = oneOf(fd, "event", ["enquiry_received", "payment_received", "trip_reminder", "passport_expiry"] as const);
-    await query("UPDATE notify.settings SET template = $2, enabled = $3 WHERE event = $1", [
-      event, str(fd, "template", { required: true, max: 1000 }), fd.get("enabled") === "on"]);
-    revalidatePath("/settings/templates");
-    return { ok: "Saved." };
-  } catch (e) { return { error: errorMessage(e) }; }
-}
-
-export async function runRemindersNow(): Promise<ActionState> {
-  await requirePermission("notifications.run");
-  try {
-    const r = await runReminders();
-    revalidatePath("/notifications");
-    return { ok: `Checked: ${r.trips} trip reminder(s), ${r.passports} passport reminder(s).` };
-  } catch (e) { return { error: errorMessage(e) }; }
 }
 
 // ---- Roles ----

@@ -32,8 +32,8 @@ INSERT INTO auth.roles (name, description, permissions, is_system) VALUES
     'dashboard.view','enquiries.view','enquiries.edit','enquiries.pay','customers.view','customers.edit',
     'bookings.view','bookings.edit','payments.view','payments.record','operations.view','operations.edit',
     'packages.view','packages.edit','vendors.view','vendors.edit','quotations.view','quotations.edit',
-    'notifications.view','notifications.run','reports.view',
-    'staff.manage','roles.manage','templates.manage','integrations.manage'], true)
+    'notifications.view','reports.view',
+    'staff.manage','roles.manage','templates.manage','whatsapp.manage','integrations.manage'], true)
 ON CONFLICT (name) DO UPDATE SET permissions = EXCLUDED.permissions, is_system = true;
 
 INSERT INTO auth.roles (name, description, permissions) VALUES
@@ -184,6 +184,8 @@ CREATE INDEX IF NOT EXISTS payments_booking_idx ON finance.payments (booking_id)
 CREATE INDEX IF NOT EXISTS payments_paid_at_idx ON finance.payments (paid_at DESC);
 
 -- ---------- notify ----------
+-- notify.settings and notify.log are from v1 and no longer used: WhatsApp/email now run in n8n
+-- (database travels_automation). Kept so existing data is not lost.
 CREATE TABLE IF NOT EXISTS notify.settings (
   event      text    PRIMARY KEY,
   enabled    boolean NOT NULL DEFAULT true,

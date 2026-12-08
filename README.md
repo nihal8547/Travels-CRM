@@ -19,7 +19,7 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 | `crm`     | `customers`, `enquiries`, `quotations` |
 | `ops`     | `packages` (price master), `vendors`, `bookings`, `operations` |
 | `finance` | `payments` |
-| `notify`  | `settings` (templates), `log` |
+| `notify`  | `webhooks`, `config` (old `settings`, `log` no longer used) |
 
 ## Pages
 
@@ -46,7 +46,7 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 
 ```bash
 cp .env.example .env
-# Fill in SESSION_SECRET (openssl rand -base64 48), POSTGRES_PASSWORD and CRON_SECRET
+# Fill in SESSION_SECRET (openssl rand -base64 48), POSTGRES_PASSWORD, and AUTOMATION_URL / AUTOMATION_SECRET for WhatsApp
 docker compose up -d --build
 docker compose exec app node scripts/seed.mjs --email you@example.com --password 'YourStrongPass' --name "Your Name"
 ```
@@ -76,19 +76,18 @@ Every page and every action checks a permission (25 in total, listed in `src/lib
 
 A REST API (`/api/v1`) with API keys, outgoing webhooks signed with HMAC, and a public website enquiry form. Everything is set up from **Integrations** in the app. See [docs/API.md](docs/API.md).
 
-## Automatic notifications
+## WhatsApp and email automation
 
-Messages are sent when an enquiry is received and when a payment is received, plus daily trip reminders (2 days before) and passport expiry reminders (60 days before). Templates are edited in **Settings**.
+WhatsApp messages (through Evolution API) and emails are planned and sent by **n8n**, which keeps its own database
+(`travels_automation`, see [automation/README.md](automation/README.md)). The CRM only reports what happened:
 
-The app POSTs each message as JSON `{ channel, to, message, event }` to the webhook URL set in **Integrations** (or `NOTIFY_WEBHOOK_URL`) (for example an n8n workflow that sends WhatsApp and email). If it is empty, messages are only logged as "skipped".
+- enquiry saved, payment received, booking cancelled or changed, pickup time added, customer details changed
+  → `POST <AUTOMATION_URL>/events`
+- n8n reads upcoming bookings every night from `GET /api/automation/sync` to catch anything it missed.
 
-Run the daily reminders once a day:
-
-```bash
-curl -H "authorization: Bearer $CRON_SECRET" https://your-domain/api/cron/reminders
-```
-
-Admins can also press **Run reminders now** on the Notifications page. A reminder is never sent twice.
+Set the n8n URL and secret in **Settings → Integrations** (or `AUTOMATION_URL` / `AUTOMATION_SECRET`), then open
+**Settings → WhatsApp & Alerts** to scan the QR code, set staff numbers, alert emails, the emergency number and quiet hours.
+Message texts are edited in **Settings → Message Templates**, and every message is listed under **Notifications**.
 
 ## Checks
 

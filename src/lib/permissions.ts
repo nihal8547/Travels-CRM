@@ -10,9 +10,9 @@ export const PERMISSION_GROUPS = [
   { area: "Price Master", items: [["packages.view", "See packages and prices"], ["packages.edit", "Add and hide packages"]] },
   { area: "Vendors", items: [["vendors.view", "See vendors"], ["vendors.edit", "Add vendors"]] },
   { area: "Quotations", items: [["quotations.view", "See quotations"], ["quotations.edit", "Add and update quotations"]] },
-  { area: "Notifications", items: [["notifications.view", "See notification log"], ["notifications.run", "Run reminders now"]] },
+  { area: "Notifications", items: [["notifications.view", "See WhatsApp and email message history"]] },
   { area: "Reports", items: [["reports.view", "See reports"]] },
-  { area: "Settings", items: [["staff.manage", "Manage staff accounts"], ["roles.manage", "Manage roles and permissions"], ["templates.manage", "Edit message templates"], ["integrations.manage", "Manage API keys, webhooks and connections"]] },
+  { area: "Settings", items: [["staff.manage", "Manage staff accounts"], ["roles.manage", "Manage roles and permissions"], ["templates.manage", "Edit message templates"], ["whatsapp.manage", "Connect WhatsApp and set message alerts"], ["integrations.manage", "Manage API keys, webhooks and connections"]] },
 ] as const;
 
 export type Permission = (typeof PERMISSION_GROUPS)[number]["items"][number][0];

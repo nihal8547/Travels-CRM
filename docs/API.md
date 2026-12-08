@@ -120,4 +120,4 @@ Each webhook call waits up to 8 seconds. The result of the last call is shown on
 
 ## WhatsApp and email messages
 
-Automatic customer messages are posted as `{ channel: "whatsapp" | "email", to, message, event }` to the notification webhook URL set in **Integrations** (or `NOTIFY_WEBHOOK_URL` in `.env`). If a bearer token is set, it is sent as `Authorization: Bearer <token>`. A simple n8n workflow is a **Webhook** node, then an **IF** on `channel`, then the **WhatsApp Business Cloud** node or the **Send Email** node.
+Automatic WhatsApp and email messages are planned and sent by n8n (Evolution API for WhatsApp) with its own database. The CRM posts each change to `<AUTOMATION_URL>/events` with the `x-travels-secret` header, and n8n reads `GET /api/automation/sync` (same header) every night. See `automation/README.md`.

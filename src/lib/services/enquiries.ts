@@ -1,9 +1,8 @@
 import "server-only";
 import { after } from "next/server";
 import { queryOne, transaction } from "../db";
-import { notify } from "../notify";
+import { sendAutomationEvent } from "../automation";
 import { emit } from "../events";
-import { money, date } from "../format";
 import { str, num, dateStr, oneOf, id, FormError, NotFoundError } from "../forms";
 
 // Business rules for enquiries. Used by the pages (server actions) and by the REST API,
@@ -47,7 +46,7 @@ export async function createEnquiry(fd: FormData, actorId: number | null) {
     return { id: Number(enq.id), customer_id: Number(cust.id) };
   });
 
-  background(() => notify("enquiry_received", { name, phone, email }, { destination }, { type: "enquiry", id: row.id }));
+  background(() => sendAutomationEvent("enquiry.created", { enquiryId: row.id }));
   background(() => emit("enquiry.created", { id: row.id, customer_id: row.customer_id, name, phone, email, destination, travel_date: travelDate, pax, source }));
   return row;
 }
@@ -102,9 +101,7 @@ export async function markPaid(enquiryId: number, fd: FormData, actorId: number 
     return { booking_id: Number(b.id), payment_id: Number(p.id), ...e };
   });
 
-  background(() => notify("payment_received", { name: res.name, phone: res.phone, email: res.email },
-    { amount: money(amount), destination: res.destination, date: date(startDate), booking: String(res.booking_id) },
-    { type: "booking", id: res.booking_id }));
+  background(() => sendAutomationEvent("payment.received", { bookingId: res.booking_id }));
   background(() => emit("enquiry.paid", {
     enquiry_id: enquiryId, booking_id: res.booking_id, payment_id: res.payment_id, customer_id: Number(res.customer_id),
     destination: res.destination, start_date: startDate, end_date: endDate, total_amount: total, amount_paid: amount, method,

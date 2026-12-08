@@ -3,11 +3,11 @@ import { query } from "./db";
 
 // Connection settings saved from the Integrations page. A value saved there
 // wins over the same setting in the environment (.env).
-export type ConfigKey = "notify_webhook_url" | "notify_webhook_token";
+export type ConfigKey = "automation_url" | "automation_secret";
 
 const ENV_FALLBACK: Record<ConfigKey, string | undefined> = {
-  notify_webhook_url: process.env.NOTIFY_WEBHOOK_URL,
-  notify_webhook_token: process.env.NOTIFY_WEBHOOK_TOKEN,
+  automation_url: process.env.AUTOMATION_URL,
+  automation_secret: process.env.AUTOMATION_SECRET,
 };
 
 export async function getConfig(keys: ConfigKey[]): Promise<Record<ConfigKey, string | undefined>> {

@@ -1,5 +1,5 @@
 # Usage:
-#   cp .env.example .env   (fill in SESSION_SECRET, POSTGRES_PASSWORD, CRON_SECRET)
+#   cp .env.example .env   (fill in SESSION_SECRET, POSTGRES_PASSWORD, AUTOMATION_URL, AUTOMATION_SECRET)
 #   docker compose up -d --build
 #   docker compose exec app node scripts/seed.mjs --email you@example.com --password 'YourStrongPass' --name "Your Name"
 services:
@@ -30,9 +30,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Riyadh}
       CURRENCY: ${CURRENCY:-SAR}
-      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
-      NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
-      CRON_SECRET: ${CRON_SECRET:-}
+      AUTOMATION_URL: ${AUTOMATION_URL:-}
+      AUTOMATION_SECRET: ${AUTOMATION_SECRET:-}
       DB_DEBUG: ${DB_DEBUG:-false}
     ports:
       - "${APP_PORT:-3000}:3000"

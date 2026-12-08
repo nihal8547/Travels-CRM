@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { queryOne, transaction } from "../db";
 import { emit } from "../events";
+import { sendAutomationEvent } from "../automation";
 import { str, num, oneOf, FormError, NotFoundError } from "../forms";
 import { METHODS } from "./enquiries";
 
@@ -26,6 +27,8 @@ export async function addPayment(bookingId: number, fd: FormData, actorId: numbe
   });
   after(() => emit("payment.received", { booking_id: bookingId, payment_id: res.payment_id, amount, method, reference, balance: res.balance })
     .catch((e) => console.error("[background]", e)));
+  // Updates the balance n8n knows (the balance reminder is skipped once paid).
+  after(() => sendAutomationEvent("payment.received", { bookingId }).catch((e) => console.error("[background]", e)));
   return res;
 }
 
@@ -33,4 +36,6 @@ export async function setBookingStatus(bookingId: number, status: (typeof BOOKIN
   const row = await queryOne("UPDATE ops.bookings SET status = $2 WHERE id = $1 RETURNING id", [bookingId, status]);
   if (!row) throw new NotFoundError("Booking not found");
   after(() => emit("booking.status_changed", { booking_id: bookingId, status }).catch((e) => console.error("[background]", e)));
+  after(() => sendAutomationEvent(status === "cancelled" ? "booking.cancelled" : "booking.updated", { bookingId })
+    .catch((e) => console.error("[background]", e)));
 }

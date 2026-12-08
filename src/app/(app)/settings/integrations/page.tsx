@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { requirePermission } from "@/lib/dal";
 import { query } from "@/lib/db";
@@ -7,7 +8,7 @@ import { label } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
-import { createApiKey, createWebhook, deleteWebhook, revokeApiKey, saveChannel, sendTestMessage, testWebhook, toggleWebhook } from "./actions";
+import { createApiKey, createWebhook, deleteWebhook, revokeApiKey, saveChannel, testWebhook, toggleWebhook } from "./actions";
 
 const small = "rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100";
 
@@ -24,7 +25,7 @@ export default async function IntegrationsPage() {
     query<{ id: string; name: string; url: string; events: string[]; active: boolean; last_status: string | null; last_error: string | null; last_at: string | null }>(
       `SELECT id, name, url, events, active, last_status, last_error, to_char(last_at AT TIME ZONE $1, 'DD Mon HH24:MI') AS last_at
          FROM notify.webhooks ORDER BY created_at DESC LIMIT 100`, [tz]),
-    getConfig(["notify_webhook_url", "notify_webhook_token"]),
+    getConfig(["automation_url", "automation_secret"]),
   ]);
   const activeKeys = keys.filter((k) => !k.revoked);
 
@@ -36,7 +37,7 @@ export default async function IntegrationsPage() {
         {[
           ["REST API", "Let other software read and add enquiries, customers, bookings and payments.", "#api"],
           ["Webhooks", "Tell n8n, Zapier, Make or your own system the moment something happens.", "#webhooks"],
-          ["WhatsApp & Email", "Send automatic messages through an n8n workflow or any webhook.", "#channel"],
+          ["WhatsApp & Email", "Automatic WhatsApp and email messages through n8n and Evolution API.", "#channel"],
           ["Website form", "Enquiries from your website land straight in Enquiries.", "#website"],
         ].map(([t, d, href]) => (
           <a key={t} href={href} className="card block p-5 hover:border-neutral-950">
@@ -70,22 +71,22 @@ export default async function IntegrationsPage() {
           </ActionForm>
         </Card>
 
-        <Card title="WhatsApp & email messages">
+        <Card title="WhatsApp & email automation (n8n)">
           <div id="channel" />
           <p className="mb-3 text-xs text-neutral-500">
-            Automatic messages (enquiry received, payment received, trip and passport reminders) are posted as JSON
-            <code className="mx-1 rounded bg-neutral-100 px-1">{"{ channel, to, message, event }"}</code>
-            to this URL. In n8n, use a Webhook node and send WhatsApp (WhatsApp Business Cloud node) or email (Send Email node) depending on <code className="rounded bg-neutral-100 px-1">channel</code>.
+            WhatsApp (Evolution API) and email messages are planned and sent by n8n, which keeps its own database.
+            The CRM sends each enquiry, payment and booking change to <code className="rounded bg-neutral-100 px-1">{"<URL>/events"}</code> and
+            the settings pages use <code className="rounded bg-neutral-100 px-1">{"<URL>/control"}</code>, with the secret in the
+            <code className="mx-1 rounded bg-neutral-100 px-1">x-travels-secret</code> header. n8n reads <code className="rounded bg-neutral-100 px-1">{base}/api/automation/sync</code> every night.
           </p>
           <ActionForm action={saveChannel} className="grid grid-cols-2 gap-3">
-            <Field label="Webhook URL" name="notify_webhook_url" defaultValue={cfg.notify_webhook_url} placeholder="https://your-n8n/webhook/…" className="col-span-2" />
-            <Field label="Bearer token (optional)" name="notify_webhook_token" type="password" defaultValue={cfg.notify_webhook_token ? "********" : ""} />
+            <Field label="n8n webhook URL" name="automation_url" defaultValue={cfg.automation_url} placeholder="https://your-n8n/webhook/travels" className="col-span-2" />
+            <Field label="Secret (same as in n8n)" name="automation_secret" type="password" defaultValue={cfg.automation_secret ? "********" : ""} />
             <div className="flex items-end"><Submit>Save</Submit></div>
           </ActionForm>
-          <ActionForm action={sendTestMessage} className="mt-4 grid grid-cols-2 gap-3 border-t border-neutral-100 pt-4">
-            <Field label="Send a test to (phone or email)" name="to" required placeholder="+9665… or you@example.com" />
-            <div className="flex items-end"><Submit variant="outline">Send test</Submit></div>
-          </ActionForm>
+          {cfg.automation_url && cfg.automation_secret && (
+            <p className="mt-3 text-sm"><Link href="/settings/whatsapp" className="underline">Connect WhatsApp and set alerts →</Link></p>
+          )}
         </Card>
 
         <Card title="Webhooks (send events to other apps)">
