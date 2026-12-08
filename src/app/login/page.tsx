@@ -1,7 +1,10 @@
 import { ActionForm, Submit } from "@/components/action-form";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/dal";
 import { login } from "./actions";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  if (await getCurrentUser()) redirect("/");
   return (
     <main className="flex min-h-screen items-center justify-center bg-neutral-950 px-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-8">

@@ -7,7 +7,7 @@ const MAX_ATTEMPTS = 8;
 const MAX_KEYS = 5000;
 const hits = new Map<string, { count: number; resetAt: number }>();
 
-export function tooManyAttempts(key: string): boolean {
+export function tooManyAttempts(key: string, max = MAX_ATTEMPTS): boolean {
   const now = Date.now();
   if (hits.size > MAX_KEYS) {
     for (const [k, v] of hits) if (v.resetAt < now) hits.delete(k);
@@ -19,7 +19,7 @@ export function tooManyAttempts(key: string): boolean {
     return false;
   }
   entry.count += 1;
-  return entry.count > MAX_ATTEMPTS;
+  return entry.count > max;
 }
 
 export function clearAttempts(key: string) {

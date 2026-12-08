@@ -18,7 +18,8 @@ export async function login(_: ActionState, fd: FormData): Promise<ActionState> 
 
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const key = `${ip}|${email}`;
-  if (tooManyAttempts(key)) return { error: "Too many attempts. Try again in 15 minutes." };
+  // Two limits: per IP+email, and per email alone (the IP header can be faked).
+  if (tooManyAttempts(key) || tooManyAttempts(`email|${email}`, 20)) return { error: "Too many attempts. Try again in 15 minutes." };
 
   const user = await queryOne<{ id: string; role: "admin" | "staff"; password_hash: string }>(
     "SELECT id, role, password_hash FROM auth.users WHERE email = $1 AND active",
@@ -28,6 +29,7 @@ export async function login(_: ActionState, fd: FormData): Promise<ActionState> 
   if (!user || !ok) return { error: "Email or password is incorrect." };
 
   clearAttempts(key);
+  clearAttempts(`email|${email}`);
   await createSession({ uid: Number(user.id), role: user.role });
   redirect("/");
 }

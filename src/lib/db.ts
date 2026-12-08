@@ -10,8 +10,13 @@ const globalForDb = globalThis as unknown as { __crmPool?: Pool };
 function createPool() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
+  // Every connection uses the business time zone, so "today", ::date casts and
+  // monthly reports match the office clock instead of the server's UTC clock.
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Riyadh";
+  if (!/^[A-Za-z0-9_+\-/]+$/.test(tz)) throw new Error("APP_TIMEZONE is not valid");
   const pool = new Pool({
     connectionString,
+    options: `-c timezone=${tz}`,
     max: Number(process.env.DB_POOL_MAX ?? 10),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
