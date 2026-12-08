@@ -6,6 +6,7 @@ import { query, queryOne } from "@/lib/db";
 import * as svc from "@/lib/services/bookings";
 import { sendAutomationEvent } from "@/lib/automation";
 import { str, dateStr, oneOf, id, errorMessage, type ActionState } from "@/lib/forms";
+import { logActivity, userActor } from "@/lib/audit";
 
 const OP_TYPES = ["pickup", "departure", "arrival", "hotel", "visa", "other"] as const;
 
@@ -13,7 +14,8 @@ export async function addPayment(_: ActionState, fd: FormData): Promise<ActionSt
   const user = await requirePermission("payments.record");
   try {
     const bookingId = id(fd.get("booking_id"));
-    await svc.addPayment(bookingId, fd, user.id);
+    const res = await svc.addPayment(bookingId, fd, user.id);
+    logActivity(userActor(user), "payment", "booking", bookingId, `Recorded payment of ${fd.get("amount")} on booking #${bookingId}`, { payment_id: res.payment_id });
     revalidatePath(`/bookings/${bookingId}`);
     return { ok: "Payment recorded." };
   } catch (e) {
@@ -22,14 +24,16 @@ export async function addPayment(_: ActionState, fd: FormData): Promise<ActionSt
 }
 
 export async function setBookingStatus(fd: FormData) {
-  await requirePermission("bookings.edit");
+  const user = await requirePermission("bookings.edit");
   const bid = id(fd.get("id"));
-  await svc.setBookingStatus(bid, oneOf(fd, "status", svc.BOOKING_STATUSES));
+  const status = oneOf(fd, "status", svc.BOOKING_STATUSES);
+  await svc.setBookingStatus(bid, status);
+  logActivity(userActor(user), "status", "booking", bid, `Booking #${bid} marked ${status}`);
   revalidatePath(`/bookings/${bid}`);
 }
 
 export async function addOperation(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePermission("operations.edit");
+  const user = await requirePermission("operations.edit");
   try {
     const bookingId = str(fd, "booking_id") ? id(fd.get("booking_id")) : null;
     const opTime = str(fd, "op_time", { max: 5 });
@@ -46,6 +50,7 @@ export async function addOperation(_: ActionState, fd: FormData): Promise<Action
     if (bookingId && type === "pickup" && opTime) {
       after(() => sendAutomationEvent("booking.updated", { bookingId }).catch((e) => console.error("[background]", e)));
     }
+    logActivity(userActor(user), "create", "operation", bookingId, `Added task "${fd.get("title")}" on ${fd.get("op_date")}${bookingId ? ` for booking #${bookingId}` : ""}`);
     if (bookingId) revalidatePath(`/bookings/${bookingId}`);
     revalidatePath("/operations");
     return { ok: "Task added." };
@@ -55,10 +60,12 @@ export async function addOperation(_: ActionState, fd: FormData): Promise<Action
 }
 
 export async function toggleOperation(fd: FormData) {
-  await requirePermission("operations.edit");
-  const row = await queryOne<{ booking_id: string | null }>(
+  const user = await requirePermission("operations.edit");
+  const opId = id(fd.get("id"));
+  const row = await queryOne<{ booking_id: string | null; status: string; title: string }>(
     `UPDATE ops.operations SET status = CASE WHEN status = 'done' THEN 'pending' ELSE 'done' END
-      WHERE id = $1 RETURNING booking_id`, [id(fd.get("id"))]);
+      WHERE id = $1 RETURNING booking_id, status, title`, [opId]);
+  if (row) logActivity(userActor(user), "status", "operation", opId, `Task "${row.title}" marked ${row.status}`);
   revalidatePath("/operations");
   if (row?.booking_id) revalidatePath(`/bookings/${row.booking_id}`);
 }

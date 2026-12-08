@@ -119,6 +119,7 @@ X-TravelDesk-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the 
 | `enquiry.paid` | An enquiry is marked as paid | enquiry_id, booking_id, payment_id, customer_id, destination, dates, total_amount, amount_paid, method |
 | `payment.received` | Another payment is added to a booking | booking_id, payment_id, amount, method, reference, balance |
 | `booking.status_changed` | A booking is confirmed, completed or cancelled | booking_id, status |
+| `visa.status_changed` | A visa application is added or its status changes | id, customer_id, booking_id, traveller, country, visa_type, status (documents_pending, submitted, approved, rejected, cancelled), valid_until |
 
 Verify the signature in Node.js:
 
@@ -133,3 +134,7 @@ Each webhook call waits up to 8 seconds. The result of the last call is shown on
 ## WhatsApp and email messages
 
 Automatic WhatsApp and email messages are planned and sent by n8n (Evolution API for WhatsApp) with its own database. The CRM posts each change to `<AUTOMATION_URL>/events` with the `x-travels-secret` header, and n8n reads `GET /api/automation/sync` (same header) every night. See `automation/README.md`.
+
+## Activity log
+
+Every change made through the API is recorded in the app's **Activity Log** with the actor `API: <key name>`. Website form enquiries are recorded as `Website form`.

@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Keep these as real packages (not bundled) so the scripts/ in the Docker image can use them too.
   serverExternalPackages: ["pg", "bcryptjs"],
+  experimental: {
+    // Document uploads are limited to 8 MB in the app; this leaves room for the form fields.
+    serverActions: { bodySizeLimit: "9mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,6 +1,6 @@
 # Travels-CRM
 
-A web app to run a travel business: enquiries, payments, bookings, daily operations, price master, vendors, automatic WhatsApp/email notifications and reports. Minimal black-and-white UI.
+A web app to run a travel business: enquiries, payments, bookings, daily operations, visas, customer documents, PDF invoices and vouchers, costs and profit, staff commissions, price master, vendors, automatic WhatsApp/email notifications, an activity log, Excel export, daily backups and reports. Minimal black-and-white UI.
 
 **Main flow:** Enquiry → Mark as paid (records the payment and creates the booking in one step) → Booking and operations.
 Quotations are optional: add one to an enquiry only when a customer asks.
@@ -15,13 +15,16 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 
 | Schema    | Tables |
 |-----------|--------|
-| `auth`    | `users` |
-| `crm`     | `customers`, `enquiries`, `quotations` |
+| `auth`    | `users`, `roles`, `api_keys` |
+| `crm`     | `customers`, `enquiries`, `quotations`, `visas`, `documents`, `document_files` (file bytes, kept apart so lists never load them) |
 | `ops`     | `packages` (price master), `vendors`, `bookings`, `operations` |
-| `finance` | `payments` |
+| `finance` | `payments`, `expenses` (vendor costs per booking), `staff_targets` |
 | `notify`  | `webhooks`, `config` (old `settings`, `log` no longer used) |
+| `audit`   | `log` (activity log: who changed what) |
 
 ## Pages
+
+The sidebar is grouped into dropdowns: **Sales**, **Operations**, **Finance**, **Reports** and **Settings**. The group of the open page opens by itself, and the app remembers which groups you opened.
 
 | Page | What it does |
 |------|--------------|
@@ -29,7 +32,12 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 | Dashboard | Today's numbers, recent enquiries, today's operations, overdue follow-ups and balances due |
 | Enquiries | List with status tabs and search, new enquiry form, detail with status, follow-up date and **Mark as paid** |
 | Customers | Created automatically from enquiries (matched by phone). Profile, passport, history |
-| Bookings | Upcoming, balance due, past. Detail with payments, balance, status and trip tasks |
+| Bookings | Upcoming, balance due, past. Detail with payments, balance, status, trip tasks, costs and profit, visas, documents, and **Invoice PDF** / **Voucher PDF** buttons |
+| Visas | Visa applications per traveller: status (documents pending, submitted, approved, rejected), dates, visa number, validity, fee. Tabs for in progress and expiring in 30 days; the dashboard warns about expiring visas |
+| Documents | Every uploaded file (passport, visa, ticket, hotel voucher, ID, photo). Upload on a customer or booking page: PDF, JPG, PNG or WebP up to 8 MB |
+| Expenses & Profit | Sale, vendor costs, profit and margin per booking for a date range, plus money collected from customers and paid out to vendors |
+| Commissions | Sales, profit, monthly target progress and commission per staff member. Staff see only their own numbers |
+| Activity Log | Who changed what and when, with filters. It can't be edited from the app |
 | Payments | All payments by date range with totals |
 | Daily Operations | Tasks for any day (pickups, departures, visas…), trips starting or ending, mark done |
 | Price Master | Packages with price, cost and margin |
@@ -41,6 +49,8 @@ Quotations are optional: add one to an enquiry only when a customer asks.
 | Settings → Staff | Staff accounts and their role |
 | Settings → Roles & Permissions | Create roles and tick what each role can see and do |
 | Settings → Message Templates | Text of the automatic WhatsApp/email messages |
+| Settings → Company | Company name, address, phone, email, CR number and invoice note printed on PDFs |
+| Settings → Backup & Export | Excel export (one sheet per area) and database backups (Backup now, and the daily backups) |
 
 ## Currency and time zone
 
@@ -71,7 +81,7 @@ npm run dev                 # or: npm run build && npm start
 
 ## Roles and permissions
 
-Every page and every action checks a permission (25 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
+Every page and every action checks a permission (37 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
 - Nobody can change their own role, or give a role or permission they don't have themselves.
 - A role can't be deleted while staff still use it.
 - Changes take effect on the user's next click.
@@ -93,6 +103,28 @@ Set the n8n URL and secret in **Settings → Integrations** (or `AUTOMATION_URL`
 **Settings → WhatsApp & Alerts** to scan the QR code, set staff numbers, alert emails, the emergency number and quiet hours.
 Message texts are edited in **Settings → Message Templates**, and every message is listed under **Notifications**.
 
+## Backups and restore
+
+With Docker, the `backup` service saves a full database backup every day at `BACKUP_TIME` (default 02:30, Qatar time) into the `backups` volume and keeps `BACKUP_KEEP_DAYS` days (default 14). If the server was off at that time, the backup is made as soon as it is back. The app shows these files under **Settings → Backup & Export**, where you can download them. **Backup now** downloads a fresh full backup straight away.
+
+Keep a copy off the server too: download a backup now and then, or copy the volume to other storage.
+
+Restore a daily backup (this replaces all current data):
+
+```bash
+docker compose stop app
+docker compose run --rm --entrypoint pg_restore backup --clean --if-exists --no-owner -d travels_crm /backups/traveldesk-2026-12-08_0230.dump
+docker compose start app
+```
+
+Restore a file you downloaded:
+
+```bash
+docker compose stop app
+docker compose exec -T db pg_restore --clean --if-exists --no-owner -U travels -d travels_crm < traveldesk-2026-12-08_0230.dump
+docker compose start app
+```
+
 ## Checks
 
 ```bash
@@ -113,3 +145,7 @@ Set `DB_DEBUG=true` to log every SQL query with its time.
 - The Docker image caps the JavaScript heap at 384 MB (`NODE_OPTIONS`). Under sustained load the live heap levels off near 100 MB and the container near 300 MB.
 - The app runs as a non-root user in Docker, and PostgreSQL is not published outside the Docker network.
 - Security headers: `X-Frame-Options: DENY`, `nosniff`, strict referrer policy; no `X-Powered-By`.
+- Uploaded files: the type is checked from the file's own bytes (not its name), names are cleaned, and files are only sent as downloads with `nosniff` and a sandbox policy, after a session and permission check.
+- Excel export writes text as plain text, so a value starting with `=` never runs as a formula.
+- Backup now is POST only with a same-site check, one at a time, and the database password is passed to `pg_dump` in the environment, not on the command line. The app can only read the backup folder.
+- PDFs use the built-in PDF fonts, which cover English and Western European letters. Arabic text on an invoice shows as `?`.

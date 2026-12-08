@@ -11,8 +11,12 @@ export const PERMISSION_GROUPS = [
   { area: "Vendors", items: [["vendors.view", "See vendors"], ["vendors.edit", "Add vendors"]] },
   { area: "Quotations", items: [["quotations.view", "See quotations"], ["quotations.edit", "Add and update quotations"]] },
   { area: "Notifications", items: [["notifications.view", "See WhatsApp and email message history"]] },
-  { area: "Reports", items: [["reports.view", "See reports"]] },
-  { area: "Settings", items: [["staff.manage", "Manage staff accounts"], ["roles.manage", "Manage roles and permissions"], ["templates.manage", "Edit message templates"], ["whatsapp.manage", "Connect WhatsApp and set message alerts"], ["integrations.manage", "Manage API keys, webhooks and connections"]] },
+  { area: "Visas", items: [["visas.view", "See visa applications"], ["visas.edit", "Add and update visas"]] },
+  { area: "Documents", items: [["documents.view", "See and download documents, invoices and vouchers"], ["documents.edit", "Upload and delete documents"]] },
+  { area: "Expenses & Profit", items: [["expenses.view", "See costs and profit"], ["expenses.edit", "Add and remove expenses"]] },
+  { area: "Commissions", items: [["commissions.view", "See own commission and target"], ["commissions.manage", "See everyone's, set rates and targets"]] },
+  { area: "Reports", items: [["reports.view", "See reports"], ["audit.view", "See activity log"], ["data.export", "Export to Excel"]] },
+  { area: "Settings", items: [["staff.manage", "Manage staff accounts"], ["roles.manage", "Manage roles and permissions"], ["templates.manage", "Edit message templates"], ["whatsapp.manage", "Connect WhatsApp and set message alerts"], ["integrations.manage", "Manage API keys, webhooks and connections"], ["company.manage", "Edit company details (invoices)"], ["backup.manage", "Download database backups"]] },
 ] as const;
 
 export type Permission = (typeof PERMISSION_GROUPS)[number]["items"][number][0];

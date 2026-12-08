@@ -33,8 +33,33 @@ services:
       AUTOMATION_URL: ${AUTOMATION_URL:-}
       AUTOMATION_SECRET: ${AUTOMATION_SECRET:-}
       DB_DEBUG: ${DB_DEBUG:-false}
+      BACKUP_DIR: /backups
+    volumes:
+      # Read-only: the app can list and download the daily backups, never change them.
+      - backups:/backups:ro
     ports:
       - "${APP_PORT:-3000}:3000"
 
+  # Daily database backup into the "backups" volume (kept 14 days by default).
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: travels
+      PGDATABASE: travels_crm
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${APP_TIMEZONE:-Asia/Qatar}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+
 volumes:
   pgdata:
+  backups:

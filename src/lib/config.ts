@@ -3,11 +3,13 @@ import { query } from "./db";
 
 // Connection settings saved from the Integrations page. A value saved there
 // wins over the same setting in the environment (.env).
-export type ConfigKey = "automation_url" | "automation_secret";
+export const COMPANY_KEYS = ["company_name", "company_address", "company_phone", "company_email", "company_reg_no", "invoice_note"] as const;
+export type ConfigKey = "automation_url" | "automation_secret" | "commission_base" | (typeof COMPANY_KEYS)[number];
 
-const ENV_FALLBACK: Record<ConfigKey, string | undefined> = {
+const ENV_FALLBACK: Partial<Record<ConfigKey, string | undefined>> = {
   automation_url: process.env.AUTOMATION_URL,
   automation_secret: process.env.AUTOMATION_SECRET,
+  company_name: process.env.COMPANY_NAME,
 };
 
 export async function getConfig(keys: ConfigKey[]): Promise<Record<ConfigKey, string | undefined>> {

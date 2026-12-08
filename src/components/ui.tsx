@@ -31,10 +31,12 @@ const badgeStyles: Record<string, string> = {
   rejected: "border border-neutral-200 bg-white text-neutral-400 line-through",
   admin: "border border-neutral-950 bg-neutral-950 text-white",
   staff: "border border-neutral-300 bg-neutral-100 text-neutral-700",
+  documents_pending: "border border-neutral-950 bg-white text-neutral-950",
+  submitted: "border border-neutral-300 bg-neutral-100 text-neutral-700",
 };
 
 export function Badge({ value }: { value: string }) {
-  const text = value.replace(/_/g, "-").replace(/^\w/, (c) => c.toUpperCase());
+  const text = (value === "follow_up" ? "follow-up" : value.replace(/_/g, " ")).replace(/^\w/, (c) => c.toUpperCase());
   return (
     <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeStyles[value] ?? badgeStyles.draft}`}>
       {text}

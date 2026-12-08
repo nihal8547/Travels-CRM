@@ -2,6 +2,7 @@ import { api, idParam, notFound, readBody } from "@/lib/api";
 import { query, queryOne } from "@/lib/db";
 import { oneOf } from "@/lib/forms";
 import * as svc from "@/lib/services/bookings";
+import { logActivity, apiActor } from "@/lib/audit";
 
 type Ctx = RouteContext<"/api/v1/bookings/[id]">;
 
@@ -22,9 +23,10 @@ export const GET = api<Ctx>("read", async (_req, _c, ctx) => {
 });
 
 // PATCH /api/v1/bookings/:id — { status: confirmed|completed|cancelled }
-export const PATCH = api<Ctx>("write", async (req, _c, ctx) => {
+export const PATCH = api<Ctx>("write", async (req, client, ctx) => {
   const id = idParam((await ctx.params).id);
   const status = oneOf(await readBody(req), "status", svc.BOOKING_STATUSES);
   await svc.setBookingStatus(id, status);
+  logActivity(apiActor(client), "status", "booking", id, `Booking #${id} marked ${status}`);
   return Response.json({ data: { id, status } });
 });

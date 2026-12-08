@@ -8,6 +8,7 @@ export const EVENTS = [
   "enquiry.paid",
   "payment.received",
   "booking.status_changed",
+  "visa.status_changed",
 ] as const;
 export type AppEvent = (typeof EVENTS)[number];
 

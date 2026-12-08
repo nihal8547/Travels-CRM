@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import * as svc from "@/lib/services/enquiries";
 
 import { STATUSES } from "@/lib/services/enquiries";
+import { logActivity, apiActor } from "@/lib/audit";
 
 // GET /api/v1/enquiries?status=&q=&limit=&offset=
 export const GET = api("read", async (req) => {
@@ -23,6 +24,8 @@ export const GET = api("read", async (req) => {
 
 // POST /api/v1/enquiries — create an enquiry (customer found or created by phone)
 export const POST = api("write", async (req, client) => {
-  const row = await svc.createEnquiry(await readBody(req), client.actorId);
+  const fd = await readBody(req);
+  const row = await svc.createEnquiry(fd, client.actorId);
+  logActivity(apiActor(client), "create", "enquiry", row.id, `Created enquiry #${row.id} for ${fd.get("name")} (${fd.get("destination")})`);
   return Response.json({ data: row }, { status: 201 });
 });

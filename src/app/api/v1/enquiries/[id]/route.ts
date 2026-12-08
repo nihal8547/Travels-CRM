@@ -1,6 +1,7 @@
 import { api, idParam, notFound, readBody } from "@/lib/api";
 import { query, queryOne } from "@/lib/db";
 import * as svc from "@/lib/services/enquiries";
+import { logActivity, apiActor } from "@/lib/audit";
 
 type Ctx = RouteContext<"/api/v1/enquiries/[id]">;
 
@@ -20,8 +21,10 @@ export const GET = api<Ctx>("read", async (_req, _c, ctx) => {
 });
 
 // PATCH /api/v1/enquiries/:id — { status: new|follow_up|confirmed|cancelled, follow_up_date, assigned_to, notes }
-export const PATCH = api<Ctx>("write", async (req, _c, ctx) => {
+export const PATCH = api<Ctx>("write", async (req, client, ctx) => {
   const id = idParam((await ctx.params).id);
-  await svc.updateEnquiry(id, await readBody(req));
+  const fd = await readBody(req);
+  await svc.updateEnquiry(id, fd);
+  logActivity(apiActor(client), "update", "enquiry", id, `Updated enquiry #${id} (status ${fd.get("status")})`);
   return Response.json({ data: { id } });
 });
