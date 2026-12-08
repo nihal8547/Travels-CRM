@@ -28,8 +28,8 @@ services:
     environment:
       DATABASE_URL: postgresql://travels:${POSTGRES_PASSWORD}@db:5432/travels_crm
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
-      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Riyadh}
-      CURRENCY: ${CURRENCY:-SAR}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Qatar}
+      CURRENCY: ${CURRENCY:-QAR}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
       NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
       CRON_SECRET: ${CRON_SECRET:-}

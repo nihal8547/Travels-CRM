@@ -12,7 +12,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const rows = await query<{ id: string; event: string; channel: string; recipient: string; message: string; status: string; error: string | null; created_at: string }>(
     `SELECT id, event, channel, recipient, message, status, error, to_char(created_at AT TIME ZONE $3, 'DD Mon YYYY HH24:MI') AS created_at
        FROM notify.log ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
-    [PAGE_SIZE + 1, (page - 1) * PAGE_SIZE, process.env.APP_TIMEZONE ?? "Asia/Riyadh"]);
+    [PAGE_SIZE + 1, (page - 1) * PAGE_SIZE, process.env.APP_TIMEZONE ?? "Asia/Qatar"]);
   return (
     <>
       <PageHeader title="Notifications" subtitle="Every automatic WhatsApp and email message, and whether it was sent" action={

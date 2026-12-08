@@ -39,15 +39,15 @@ try {
     await pk("Umrah Standard", "Makkah & Madinah", 7, 4500, 3600);
     await pk("Baku Explorer", "Baku, Azerbaijan", 5, 3900, 3000);
     await client.query(`INSERT INTO ops.vendors (name, type, contact, phone) VALUES
-      ('Al Noor Transport','transport','Ali','+966500000001'),
+      ('Al Noor Transport','transport','Ali','+97433000001'),
       ('Grand Palace Hotel','hotel','Reservations','+971400000002'),
-      ('Flynas','airline','Agency desk','+966920001234')`);
+      ('Qatar Airways','airline','Agency desk','+97440230000')`);
     const cust = async (n, p, e, pe) => (await client.query(
       `INSERT INTO crm.customers (name, phone, email, passport_expiry) VALUES ($1,$2,$3,$4)
        ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [n, p, e, pe])).rows[0].id;
-    const c1 = await cust("Ahmed Al-Qahtani", "+966550004410", "ahmed@example.com", "2027-03-01");
+    const c1 = await cust("Ahmed Al-Thani", "+97455004410", "ahmed@example.com", "2027-03-01");
     const c2 = await cust("Fathima Rasheed", "+919800002201", null, "2029-08-10");
-    const c3 = await cust("John Mathew", "+966500007782", "john@example.com", "2030-01-20");
+    const c3 = await cust("John Mathew", "+97450007782", "john@example.com", "2030-01-20");
     const enq = async (c, d, t, pax, st, a, fu) => (await client.query(
       `INSERT INTO crm.enquiries (customer_id, destination, travel_date, pax, status, assigned_to, follow_up_date, source)
        VALUES ($1,$2,$3,$4,$5,$6,$7,'whatsapp') RETURNING id`, [c, d, t, pax, st, a, fu])).rows[0].id;

@@ -15,7 +15,7 @@ export default async function IntegrationsPage() {
   await requirePermission("integrations.manage");
   const h = await headers();
   const base = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  const tz = process.env.APP_TIMEZONE ?? "Asia/Riyadh";
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Qatar";
   const [keys, hooks, cfg] = await Promise.all([
     query<{ id: string; name: string; key_prefix: string; scope: string; last_used: string | null; created: string; revoked: boolean }>(
       `SELECT id, name, key_prefix, scope, to_char(last_used_at AT TIME ZONE $1, 'DD Mon YYYY HH24:MI') AS last_used,
@@ -83,7 +83,7 @@ export default async function IntegrationsPage() {
             <div className="flex items-end"><Submit>Save</Submit></div>
           </ActionForm>
           <ActionForm action={sendTestMessage} className="mt-4 grid grid-cols-2 gap-3 border-t border-neutral-100 pt-4">
-            <Field label="Send a test to (phone or email)" name="to" required placeholder="+9665… or you@example.com" />
+            <Field label="Send a test to (phone or email)" name="to" required placeholder="+974… or you@example.com" />
             <div className="flex items-end"><Submit variant="outline">Send test</Submit></div>
           </ActionForm>
         </Card>

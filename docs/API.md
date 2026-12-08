@@ -9,7 +9,7 @@ Use the API to connect other apps (n8n, Zapier, Make, accounting software, your 
   - `read` can read data.
   - `write` can read data and also create enquiries, mark them paid, record payments and change booking status.
   - `form` only works with the public website form endpoint.
-- **Format:** JSON in, JSON out. Dates are `YYYY-MM-DD`, and amounts are numbers.
+- **Format:** JSON in, JSON out. Dates are `YYYY-MM-DD`. Amounts are plain numbers in **QAR** (Qatari Riyal), or whatever `CURRENCY` is set to. `GET /api/v1` returns the currency.
 - **Limits:** 120 requests a minute per key (set `API_RATE_PER_MINUTE` to change it). Lists return up to 100 items per page.
 - The API follows the same rules as the web app. For example, a payment can't be more than the balance, and an enquiry can only be paid once.
 
@@ -53,7 +53,7 @@ Lists return `{ "data": [...], "next_offset": 25 }`. Pass `?offset=25` to get th
 ```bash
 curl -X POST https://your-domain/api/v1/enquiries \
   -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-  -d '{"name":"Ahmed","phone":"+966550000000","email":"a@example.com","destination":"Dubai","travel_date":"2027-01-10","pax":2,"source":"whatsapp","notes":"Wants 4 star"}'
+  -d '{"name":"Ahmed","phone":"+97455000000","email":"a@example.com","destination":"Dubai","travel_date":"2027-01-10","pax":2,"source":"whatsapp","notes":"Wants 4 star"}'
 # 201 {"data":{"id":12,"customer_id":7}}
 ```
 
