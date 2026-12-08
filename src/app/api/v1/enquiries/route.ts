@@ -2,7 +2,7 @@ import { api, list, pageParams, param, readBody } from "@/lib/api";
 import { query } from "@/lib/db";
 import * as svc from "@/lib/services/enquiries";
 
-const STATUSES = ["new", "follow_up", "paid", "lost"];
+import { STATUSES } from "@/lib/services/enquiries";
 
 // GET /api/v1/enquiries?status=&q=&limit=&offset=
 export const GET = api("read", async (req) => {
@@ -17,7 +17,7 @@ export const GET = api("read", async (req) => {
       WHERE ($1::text IS NULL OR e.status = $1)
         AND ($2::text IS NULL OR c.name ILIKE '%' || $2 || '%' OR c.phone ILIKE '%' || $2 || '%' OR e.destination ILIKE '%' || $2 || '%')
       ORDER BY e.created_at DESC LIMIT $3 OFFSET $4`,
-    [status && STATUSES.includes(status) ? status : null, q, limit + 1, offset]);
+    [status && (STATUSES as readonly string[]).includes(status) ? status : null, q, limit + 1, offset]);
   return list(rows, limit, offset);
 });
 

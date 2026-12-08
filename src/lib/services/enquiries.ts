@@ -10,7 +10,9 @@ import { str, num, dateStr, oneOf, id, FormError, NotFoundError } from "../forms
 // so both always behave the same way.
 
 export const SOURCES = ["phone", "whatsapp", "walk_in", "website", "referral", "other"] as const;
-export const OPEN_STATUSES = ["new", "follow_up", "lost"] as const; // "paid" is only set by markPaid
+export const STATUSES = ["new", "follow_up", "confirmed", "booked", "cancelled"] as const;
+// Statuses staff can pick by hand. "booked" is set automatically when a payment creates the booking.
+export const MANUAL_STATUSES = ["new", "follow_up", "confirmed", "cancelled"] as const;
 export const METHODS = ["cash", "card", "bank_transfer", "online", "other"] as const;
 
 function background(task: () => Promise<unknown>) {
@@ -53,17 +55,19 @@ export async function createEnquiry(fd: FormData, actorId: number | null) {
 }
 
 export async function updateEnquiry(enquiryId: number, fd: FormData) {
-  const status = oneOf(fd, "status", OPEN_STATUSES);
+  let status = oneOf(fd, "status", MANUAL_STATUSES);
   const followUp = dateStr(fd, "follow_up_date");
+  // Automatic: giving a new enquiry a follow-up date moves it to Follow-up.
+  if (status === "new" && followUp) status = "follow_up";
   if (status === "follow_up" && !followUp) throw new FormError("Pick a follow-up date.");
   const assigned = str(fd, "assigned_to") ? id(fd.get("assigned_to")) : null;
   const notes = str(fd, "notes");
   const updated = await queryOne(
     `UPDATE crm.enquiries SET status = $2, follow_up_date = $3, assigned_to = $4, notes = $5, updated_at = now()
-      WHERE id = $1 AND status <> 'paid' RETURNING id`,
+      WHERE id = $1 AND status <> 'booked' RETURNING id`,
     [enquiryId, status, followUp, assigned, notes],
   );
-  if (!updated) throw new FormError("Enquiry not found, or it is already paid and can't be changed.");
+  if (!updated) throw new FormError("Enquiry not found, or it is already booked. Change the booking status instead.");
   background(() => emit("enquiry.updated", { id: enquiryId, status, follow_up_date: followUp, assigned_to: assigned }));
 }
 
@@ -88,7 +92,8 @@ export async function markPaid(enquiryId: number, fd: FormData, actorId: number 
       [enquiryId],
     );
     if (!e) throw new NotFoundError("Enquiry not found");
-    if (e.status === "paid") throw new FormError("This enquiry is already paid.");
+    if (e.status === "booked") throw new FormError("This enquiry is already booked.");
+    if (e.status === "cancelled") throw new FormError("This enquiry is cancelled. Change its status first.");
     const { rows: [b] } = await c.query<{ id: string }>(
       `INSERT INTO ops.bookings (enquiry_id, customer_id, package_id, destination, start_date, end_date, pax, total_amount, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
@@ -98,7 +103,7 @@ export async function markPaid(enquiryId: number, fd: FormData, actorId: number 
       `INSERT INTO finance.payments (booking_id, amount, method, reference, received_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
       [b.id, amount, method, reference, actorId],
     );
-    await c.query(`UPDATE crm.enquiries SET status = 'paid', updated_at = now() WHERE id = $1`, [enquiryId]);
+    await c.query(`UPDATE crm.enquiries SET status = 'booked', follow_up_date = NULL, updated_at = now() WHERE id = $1`, [enquiryId]);
     return { booking_id: Number(b.id), payment_id: Number(p.id), ...e };
   });
 
@@ -109,5 +114,23 @@ export async function markPaid(enquiryId: number, fd: FormData, actorId: number 
     enquiry_id: enquiryId, booking_id: res.booking_id, payment_id: res.payment_id, customer_id: Number(res.customer_id),
     destination: res.destination, start_date: startDate, end_date: endDate, total_amount: total, amount_paid: amount, method,
   }));
+  background(() => emit("enquiry.updated", { id: enquiryId, status: "booked", auto: true, reason: "payment_received" }));
   return { booking_id: res.booking_id, payment_id: res.payment_id };
+}
+
+// Quick status change (buttons on the enquiry page).
+export async function setStatus(enquiryId: number, status: "new" | "confirmed" | "cancelled") {
+  const row = await queryOne(
+    `UPDATE crm.enquiries SET status = $2, follow_up_date = CASE WHEN $2 = 'new' THEN follow_up_date ELSE NULL END, updated_at = now()
+      WHERE id = $1 AND status <> 'booked' RETURNING id`, [enquiryId, status]);
+  if (!row) throw new FormError("Enquiry not found, or it is already booked. Change the booking status instead.");
+  background(() => emit("enquiry.updated", { id: enquiryId, status }));
+}
+
+// Automatic: an approved quotation means the customer has confirmed.
+export async function onQuotationApproved(enquiryId: number) {
+  const row = await queryOne(
+    `UPDATE crm.enquiries SET status = 'confirmed', follow_up_date = NULL, updated_at = now()
+      WHERE id = $1 AND status IN ('new','follow_up') RETURNING id`, [enquiryId]);
+  if (row) background(() => emit("enquiry.updated", { id: enquiryId, status: "confirmed", auto: true, reason: "quotation_approved" }));
 }

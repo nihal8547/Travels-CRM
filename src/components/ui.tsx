@@ -17,7 +17,7 @@ const badgeStyles: Record<string, string> = {
   new: "border border-neutral-950 bg-white text-neutral-950",
   follow_up: "border border-neutral-300 bg-neutral-100 text-neutral-700",
   paid: "border border-neutral-950 bg-neutral-950 text-white",
-  lost: "border border-neutral-200 bg-white text-neutral-400 line-through",
+  booked: "border border-neutral-950 bg-neutral-950 text-white",
   confirmed: "border border-neutral-950 bg-neutral-950 text-white",
   completed: "border border-neutral-300 bg-neutral-100 text-neutral-700",
   cancelled: "border border-neutral-200 bg-white text-neutral-400 line-through",

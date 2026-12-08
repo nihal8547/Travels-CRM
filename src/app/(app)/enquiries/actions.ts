@@ -67,6 +67,16 @@ export async function setQuotationStatus(fd: FormData) {
     "UPDATE crm.quotations SET status = $2 WHERE id = $1 RETURNING enquiry_id",
     [qid, status],
   );
-  if (row) revalidatePath(`/enquiries/${row.enquiry_id}`);
+  if (row) {
+    if (status === "approved") await svc.onQuotationApproved(Number(row.enquiry_id));
+    revalidatePath(`/enquiries/${row.enquiry_id}`);
+  }
   revalidatePath("/quotations");
+}
+
+export async function quickStatus(fd: FormData) {
+  await requirePermission("enquiries.edit");
+  const enquiryId = id(fd.get("id"));
+  await svc.setStatus(enquiryId, oneOf(fd, "status", ["new", "confirmed", "cancelled"] as const));
+  revalidatePath(`/enquiries/${enquiryId}`);
 }

@@ -7,7 +7,7 @@ import { date, money, label, todayISO } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { addQuotation, markPaid, setQuotationStatus, updateEnquiry } from "../actions";
+import { addQuotation, markPaid, quickStatus, setQuotationStatus, updateEnquiry } from "../actions";
 
 export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]">) {
   const user = await requirePermission("enquiries.view");
@@ -32,7 +32,19 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
       <PageHeader
         title={`${e.name} · ${e.destination}`}
         subtitle={`Enquiry #${e.id} · received ${date(e.created_at)} via ${label(e.source)}`}
-        action={<Badge value={e.status} />}
+        action={
+          <div className="flex items-center gap-2">
+            <Badge value={e.status} />
+            {e.status !== "booked" && can(user, "enquiries.edit") && (
+              <form action={quickStatus} className="flex gap-1">
+                <input type="hidden" name="id" value={e.id} />
+                {e.status !== "confirmed" && e.status !== "cancelled" && <button name="status" value="confirmed" className="btn-outline !px-3 !py-1.5 text-xs">Mark confirmed</button>}
+                {e.status !== "cancelled" && <button name="status" value="cancelled" className="btn-outline !px-3 !py-1.5 text-xs">Cancel enquiry</button>}
+                {e.status === "cancelled" && <button name="status" value="new" className="btn-outline !px-3 !py-1.5 text-xs">Reopen</button>}
+              </form>
+            )}
+          </div>
+        }
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
         <div className="space-y-4">
@@ -45,13 +57,14 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               <dt className="text-neutral-500">Budget</dt><dd>{e.budget ? money(e.budget) : "-"}</dd>
             </dl>
           </Card>
-          {e.status !== "paid" && can(user, "enquiries.edit") && (
+          {e.status !== "booked" && can(user, "enquiries.edit") && (
             <Card title="Update status">
               <ActionForm action={updateEnquiry} className="grid grid-cols-2 gap-4">
                 <input type="hidden" name="id" value={e.id} />
                 <Field label="Status" name="status" required defaultValue={e.status} options={[
-                  { value: "new", label: "New" }, { value: "follow_up", label: "Follow-up" }, { value: "lost", label: "Lost" }]} />
-                <Field label="Follow-up date" name="follow_up_date" type="date" defaultValue={e.follow_up_date} />
+                  { value: "new", label: "New" }, { value: "follow_up", label: "Follow-up" }, { value: "confirmed", label: "Confirmed" },
+                  { value: "cancelled", label: "Cancelled" }]} />
+                <Field label="Follow-up date (sets Follow-up)" name="follow_up_date" type="date" defaultValue={e.follow_up_date} />
                 <Field label="Assigned to" name="assigned_to" defaultValue={e.assigned_to} options={asOptions(staff)} className="col-span-2" />
                 <Field label="Notes" name="notes" type="textarea" defaultValue={e.notes} className="col-span-2" />
                 <div className="col-span-2"><Submit variant="outline">Save changes</Submit></div>
@@ -62,11 +75,11 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
 
         <div className="space-y-4">
           {booking ? (
-            <Card title="Paid and booked">
-              <p className="text-sm">This enquiry was paid and turned into a booking.</p>
+            <Card title="Booked">
+              <p className="text-sm">This enquiry was paid and turned into a booking. Its status now follows the booking.</p>
               <Link href={`/bookings/${booking.id}`} className="btn mt-3">Open booking #{booking.id}</Link>
             </Card>
-          ) : e.status !== "lost" && can(user, "enquiries.pay") && (
+          ) : e.status !== "cancelled" && can(user, "enquiries.pay") && (
             <Card title="Mark as paid">
               <p className="mb-4 text-sm text-neutral-500">Records the payment and creates the booking in one step.</p>
               <ActionForm action={markPaid} className="grid grid-cols-2 gap-4">

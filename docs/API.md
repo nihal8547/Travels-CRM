@@ -13,6 +13,18 @@ Use the API to connect other apps (n8n, Zapier, Make, accounting software, your 
 - **Limits:** 120 requests a minute per key (set `API_RATE_PER_MINUTE` to change it). Lists return up to 100 items per page.
 - The API follows the same rules as the web app. For example, a payment can't be more than the balance, and an enquiry can only be paid once.
 
+## Enquiry status
+
+| Status | How it is set |
+|--------|---------------|
+| `new` | A new enquiry |
+| `follow_up` | Set by hand, or **automatically** when a follow-up date is given to a new enquiry (needs a follow-up date) |
+| `confirmed` | Set by hand ("Mark confirmed"), or **automatically** when a quotation is approved |
+| `booked` | **Automatically** when the enquiry is marked as paid and the booking is created. It can't be set by hand |
+| `cancelled` | Set by hand ("Cancel enquiry"), or **automatically** when its booking is cancelled |
+
+Once an enquiry is booked, it follows its booking. A cancelled booking makes the enquiry `cancelled`, and confirming or completing the booking again makes it `booked`.
+
 ## Responses
 
 | Status | Meaning |
@@ -32,10 +44,10 @@ Lists return `{ "data": [...], "next_offset": 25 }`. Pass `?offset=25` to get th
 | Method | Path | Access | Description |
 |--------|------|--------|-------------|
 | GET | `/api/v1` | read | Check that the key works |
-| GET | `/api/v1/enquiries?status=&q=` | read | List enquiries. `status` is new, follow_up, paid or lost. `q` searches name, phone and destination |
+| GET | `/api/v1/enquiries?status=&q=` | read | List enquiries. `status` is new, follow_up, confirmed, booked or cancelled. `q` searches name, phone and destination |
 | POST | `/api/v1/enquiries` | write | Create an enquiry. The customer is found by phone or created |
 | GET | `/api/v1/enquiries/:id` | read | One enquiry with its quotations and its booking id |
-| PATCH | `/api/v1/enquiries/:id` | write | Update status (new, follow_up or lost), follow_up_date, assigned_to and notes |
+| PATCH | `/api/v1/enquiries/:id` | write | Update status (new, follow_up, confirmed or cancelled), follow_up_date, assigned_to and notes |
 | POST | `/api/v1/enquiries/:id/pay` | write | **Mark as paid**: records the payment and creates the booking |
 | GET | `/api/v1/customers?q=` | read | List customers |
 | GET | `/api/v1/customers/:id` | read | Customer with enquiries and bookings |
@@ -103,7 +115,7 @@ X-TravelDesk-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the 
 | Event | Sent when | Data |
 |-------|-----------|------|
 | `enquiry.created` | A new enquiry is saved (web app, API or website form) | id, customer_id, name, phone, email, destination, travel_date, pax, source |
-| `enquiry.updated` | Status, follow-up or assignee changes | id, status, follow_up_date, assigned_to |
+| `enquiry.updated` | Status, follow-up or assignee changes, by hand or automatically | id, status, follow_up_date, assigned_to. Automatic changes also have `auto: true` and a `reason` |
 | `enquiry.paid` | An enquiry is marked as paid | enquiry_id, booking_id, payment_id, customer_id, destination, dates, total_amount, amount_paid, method |
 | `payment.received` | Another payment is added to a booking | booking_id, payment_id, amount, method, reference, balance |
 | `booking.status_changed` | A booking is confirmed, completed or cancelled | booking_id, status |

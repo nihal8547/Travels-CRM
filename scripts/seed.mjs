@@ -53,7 +53,7 @@ try {
        VALUES ($1,$2,$3,$4,$5,$6,$7,'whatsapp') RETURNING id`, [c, d, t, pax, st, a, fu])).rows[0].id;
     await enq(c1, "Dubai", "2026-12-18", 4, "new", staff.id, null);
     await enq(c2, "Umrah package", "2027-01-02", 2, "follow_up", admin.id, "2026-12-07");
-    const e3 = await enq(c3, "Baku, Azerbaijan", "2026-12-22", 3, "paid", staff.id, null);
+    const e3 = await enq(c3, "Baku, Azerbaijan", "2026-12-22", 3, "booked", staff.id, null);
     const { rows: [b] } = await client.query(
       `INSERT INTO ops.bookings (enquiry_id, customer_id, package_id, destination, start_date, end_date, pax, total_amount, created_by)
        VALUES ($1,$2,$3,'Baku, Azerbaijan','2026-12-22','2026-12-27',3,11700,$4) RETURNING id`, [e3, c3, dubai, admin.id]);

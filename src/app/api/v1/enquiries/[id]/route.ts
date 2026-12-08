@@ -19,7 +19,7 @@ export const GET = api<Ctx>("read", async (_req, _c, ctx) => {
   return Response.json({ data: { ...e, booking_id: booking ? Number(booking.id) : null, quotations } });
 });
 
-// PATCH /api/v1/enquiries/:id — { status: new|follow_up|lost, follow_up_date, assigned_to, notes }
+// PATCH /api/v1/enquiries/:id — { status: new|follow_up|confirmed|cancelled, follow_up_date, assigned_to, notes }
 export const PATCH = api<Ctx>("write", async (req, _c, ctx) => {
   const id = idParam((await ctx.params).id);
   await svc.updateEnquiry(id, await readBody(req));

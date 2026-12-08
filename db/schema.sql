@@ -89,12 +89,25 @@ CREATE TABLE IF NOT EXISTS crm.enquiries (
   source         text        NOT NULL DEFAULT 'phone' CHECK (source IN ('phone','whatsapp','walk_in','website','referral','other')),
   budget         numeric(12,2),
   notes          text,
-  status         text        NOT NULL DEFAULT 'new' CHECK (status IN ('new','follow_up','paid','lost')),
+  -- new -> follow_up -> confirmed -> booked, or cancelled. "booked" is set when a payment creates the booking.
+  status         text        NOT NULL DEFAULT 'new' CHECK (status IN ('new','follow_up','confirmed','booked','cancelled')),
   assigned_to    bigint      REFERENCES auth.users(id) ON DELETE SET NULL,
   follow_up_date date,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now()
 );
+-- Upgrade: the first version used paid/lost. Paid becomes booked, lost becomes cancelled.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'enquiries_status_check'
+              AND conrelid = 'crm.enquiries'::regclass AND pg_get_constraintdef(oid) LIKE '%paid%') THEN
+    ALTER TABLE crm.enquiries DROP CONSTRAINT enquiries_status_check;
+    UPDATE crm.enquiries SET status = CASE status WHEN 'paid' THEN 'booked' WHEN 'lost' THEN 'cancelled' END
+     WHERE status IN ('paid','lost');
+    ALTER TABLE crm.enquiries ADD CONSTRAINT enquiries_status_check
+      CHECK (status IN ('new','follow_up','confirmed','booked','cancelled'));
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS enquiries_status_idx   ON crm.enquiries (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS enquiries_followup_idx ON crm.enquiries (follow_up_date) WHERE status = 'follow_up';
 CREATE INDEX IF NOT EXISTS enquiries_customer_idx ON crm.enquiries (customer_id);
