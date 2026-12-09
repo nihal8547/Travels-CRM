@@ -7,7 +7,7 @@ import { date, money, label, time } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader, Tip, Warning } from "@/components/ui";
-import { addOperation, addPayment, addRefund, cancelBooking, setBookingStatus, toggleOperation, updateBooking, voidPayment } from "../actions";
+import { addOperation, addPayment, addRefund, sendInvoice, cancelBooking, setBookingStatus, toggleOperation, updateBooking, voidPayment } from "../actions";
 import { addExpense, deleteExpense, toggleExpensePaid, updateExpense } from "../../expenses/actions";
 import { CURRENCIES, EXPENSE_CATEGORIES } from "@/lib/services/expenses";
 import { METHODS } from "@/lib/services/enquiries";
@@ -61,6 +61,11 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
             <a href={`/files/invoice/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Invoice PDF</a>
             <a href={`/files/voucher/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Voucher PDF</a>
           </>}
+          {can(user, "bookings.edit") && can(user, "documents.view") && (
+            <ActionForm action={sendInvoice} className="flex items-center gap-2">
+              <input type="hidden" name="booking_id" value={b.id} />
+              <Submit variant="outline">Send invoice on WhatsApp</Submit>
+            </ActionForm>)}
           <Badge value={b.status} />
           {can(user, "bookings.edit") && (!cancelled || manage) && <form action={setBookingStatus} className="flex gap-1">
             <input type="hidden" name="id" value={b.id} />

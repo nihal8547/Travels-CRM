@@ -1,7 +1,9 @@
 "use server";
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/dal";
 import { queryOne } from "@/lib/db";
+import { sendAutomationEvent } from "@/lib/automation";
 import { str, dateStr, id, errorMessage, type ActionState, normalizePhone } from "@/lib/forms";
 import { logActivity, userActor } from "@/lib/audit";
 
@@ -17,6 +19,8 @@ export async function updateCustomer(_: ActionState, fd: FormData): Promise<Acti
         dateStr(fd, "passport_expiry"), str(fd, "notes")],
     );
     if (!row) return { error: "Customer not found." };
+    // New phone, email or passport date reaches the WhatsApp reminders.
+    after(() => sendAutomationEvent("customer.updated", { customerId: cid }).catch((e) => console.error("[background]", e)));
     logActivity(userActor(user), "update", "customer", cid, `Updated customer ${fd.get("name")}`);
     revalidatePath(`/customers/${cid}`);
     return { ok: "Saved." };

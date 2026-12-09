@@ -5,8 +5,7 @@ import { requirePermission } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { newApiKey } from "@/lib/api";
 import { EVENTS, sendToHook } from "@/lib/events";
-import { getConfig, setConfig } from "@/lib/config";
-import { deliver } from "@/lib/notify";
+import { setConfig } from "@/lib/config";
 import { str, oneOf, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
 import { logActivity, userActor } from "@/lib/audit";
 
@@ -83,30 +82,18 @@ export async function testWebhook(fd: FormData) {
   revalidatePath(PATH);
 }
 
-// ---- WhatsApp / email notification channel ----
+// ---- WhatsApp / email automation (n8n) ----
 export async function saveChannel(_: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requirePermission("integrations.manage");
   try {
-    await setConfig("notify_webhook_url", checkUrl(str(fd, "notify_webhook_url", { max: 500 }), "Webhook URL"));
-    const token = str(fd, "notify_webhook_token", { max: 300 });
-    if (token !== "********") await setConfig("notify_webhook_token", token);
-    logActivity(userActor(user), "update", "settings", null, "Changed the WhatsApp/email notification connection");
+    await setConfig("automation_url", checkUrl(str(fd, "automation_url", { max: 500 }), "n8n webhook URL"));
+    const secret = str(fd, "automation_secret", { max: 300 });
+    if (secret !== "********") {
+      if (secret && secret.length < 24) return { error: "Use a secret of at least 24 characters." };
+      await setConfig("automation_secret", secret);
+    }
+    logActivity(userActor(user), "update", "settings", null, "Changed the WhatsApp/email automation (n8n) connection");
     revalidatePath(PATH);
     return { ok: "Saved." };
-  } catch (e) { return { error: errorMessage(e) }; }
-}
-
-export async function sendTestMessage(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePermission("integrations.manage");
-  try {
-    const to = str(fd, "to", { required: true, max: 120 })!;
-    const channel = to.includes("@") ? "email" : "whatsapp";
-    const cfg = await getConfig(["notify_webhook_url", "notify_webhook_token"]);
-    const status = await deliver(channel, to, "Test message from TravelDesk. Your connection works!", "test",
-      { type: "test", id: 0 }, { url: cfg.notify_webhook_url, token: cfg.notify_webhook_token });
-    revalidatePath("/notifications");
-    if (status === "sent") return { ok: `Test ${channel === "email" ? "email" : "WhatsApp"} message sent.` };
-    if (status === "skipped") return { error: "No webhook URL is set yet." };
-    return { error: "The webhook did not accept the message. See Notifications for the error." };
   } catch (e) { return { error: errorMessage(e) }; }
 }

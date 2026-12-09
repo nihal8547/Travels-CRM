@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { transaction } from "../db";
 import { emit } from "../events";
+import { sendAutomationEvent } from "../automation";
 import { str, num, dateStr, oneOf, FormError, NotFoundError } from "../forms";
 import { METHODS } from "./enquiries";
 
@@ -40,6 +41,8 @@ export async function addPayment(bookingId: number, fd: FormData, actorId: numbe
     return { payment_id: Number(p.id), balance: balance - amount };
   });
   background(() => emit("payment.received", { booking_id: bookingId, payment_id: res.payment_id, amount, method, reference, balance: res.balance }));
+  // Updates the balance n8n knows (the balance reminder is skipped once paid).
+  background(() => sendAutomationEvent("payment.received", { bookingId }));
   return res;
 }
 
@@ -48,7 +51,7 @@ export async function addRefund(bookingId: number, fd: FormData, actorId: number
   const amount = num(fd, "refund_amount", { required: true, min: 0.01 })!;
   const method = oneOf(fd, "refund_method", METHODS, "cash");
   const reference = str(fd, "refund_reference", { max: 120 });
-  return transaction(async (c) => {
+  const res = await transaction(async (c) => {
     const b = await lockBooking(c, bookingId);
     if (amount > Number(b.paid) + 0.001) throw new FormError(`A refund can't be more than the customer paid (${Number(b.paid).toFixed(2)}).`);
     if (b.status !== "cancelled" && Number(b.paid) - amount < 0) throw new FormError("Refund is too large.");
@@ -57,11 +60,13 @@ export async function addRefund(bookingId: number, fd: FormData, actorId: number
       [bookingId, amount, method, reference, actorId]);
     return { refund_id: Number(p.id), amount, kept: Number(b.paid) - amount };
   });
+  background(() => sendAutomationEvent("booking.updated", { bookingId }));
+  return res;
 }
 
 // A wrong entry is voided, never deleted: it stays visible (struck through) with who and why.
 export async function voidPayment(paymentId: number, reason: string, actorId: number | null) {
-  return transaction(async (c) => {
+  const res = await transaction(async (c) => {
     const { rows: [p] } = await c.query<{ booking_id: string; amount: string; kind: string; voided_at: string | null }>(
       "SELECT booking_id, amount, kind, voided_at FROM finance.payments WHERE id = $1", [paymentId]);
     if (!p) throw new NotFoundError("Payment not found");
@@ -76,6 +81,8 @@ export async function voidPayment(paymentId: number, reason: string, actorId: nu
     }
     return { booking_id: Number(p.booking_id), amount: p.amount, kind: p.kind };
   });
+  background(() => sendAutomationEvent("booking.updated", { bookingId: res.booking_id }));
+  return res;
 }
 
 // Correct a booking: price, dates, travellers, traveller name, destination, notes, invoice date.
@@ -91,7 +98,7 @@ export async function updateBooking(bookingId: number, fd: FormData) {
   const traveller = str(fd, "traveller_name", { max: 120 });
   const invoiceDate = dateStr(fd, "invoice_date");
   const notes = str(fd, "notes", { max: 1000 });
-  return transaction(async (c) => {
+  const changes = await transaction(async (c) => {
     const { rows: [old] } = await c.query<{ total_amount: string; start_date: string; end_date: string | null; pax: number; destination: string; traveller_name: string | null; status: string }>(
       "SELECT total_amount, start_date::text, end_date::text, pax, destination, traveller_name, status FROM ops.bookings WHERE id = $1", [bookingId]);
     if (!old) throw new NotFoundError("Booking not found");
@@ -109,6 +116,9 @@ export async function updateBooking(bookingId: number, fd: FormData) {
     cmp("pax", old.pax, pax); cmp("destination", old.destination, destination); cmp("traveller", old.traveller_name, traveller);
     return changes;
   });
+  // A new date or price reaches the WhatsApp reminders (n8n only messages the traveller on a new travel date).
+  if (Object.keys(changes).length) background(() => sendAutomationEvent("booking.updated", { bookingId }));
+  return changes;
 }
 
 // Cancel a booking with a reason. An optional refund is recorded at the same time.
@@ -134,6 +144,7 @@ export async function cancelBooking(bookingId: number, fd: FormData, actorId: nu
     await emit("booking.status_changed", { booking_id: bookingId, status: "cancelled", reason, refund: res.refund });
     if (res.enquiry_id) await emit("enquiry.updated", { id: Number(res.enquiry_id), status: "cancelled", auto: true, reason: "booking_status_changed" });
   });
+  background(() => sendAutomationEvent("booking.cancelled", { bookingId }));
   return res;
 }
 
@@ -153,6 +164,7 @@ export async function setBookingStatus(bookingId: number, status: "confirmed" | 
     await emit("booking.status_changed", { booking_id: bookingId, status });
     if (res.enquiry_id && res.status === "cancelled") await emit("enquiry.updated", { id: Number(res.enquiry_id), status: "booked", auto: true, reason: "booking_status_changed" });
   });
+  background(() => sendAutomationEvent("booking.updated", { bookingId }));
   return { previous: res.status };
 }
 
