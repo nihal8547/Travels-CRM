@@ -24,7 +24,7 @@ export default async function NewVisaPage({ searchParams }: PageProps<"/visas/ne
       : [];
     return (
       <>
-        <PageHeader title="New visa" subtitle="First, find the customer" />
+        <PageHeader back={{ href: "/visas", label: "Visas" }} title="New visa" subtitle="First, find the customer" />
         <Card>
           <form className="mb-4 flex gap-2">
             <input name="q" defaultValue={q ?? ""} placeholder="Customer name or phone" className="input max-w-sm" aria-label="Customer" autoFocus />
@@ -47,7 +47,7 @@ export default async function NewVisaPage({ searchParams }: PageProps<"/visas/ne
   const booking = bookings.find((b) => b.id === bid);
   return (
     <>
-      <PageHeader title="New visa" subtitle={`${customer.name} · ${customer.phone}`} />
+      <PageHeader back={{ href: "/visas", label: "Visas" }} title="New visa" subtitle={`${customer.name} · ${customer.phone}`} />
       <Card>
         <VisaForm canEdit staff={staff} bookings={bookings} visa={{
           customer_id: customer.id, booking_id: booking?.id ?? null, traveller: customer.name, country: booking?.destination ?? "",

@@ -49,11 +49,11 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
           <table className="w-full">
             <thead><tr><th className="th w-40">When</th><th className="th w-40">Who</th><th className="th w-28">Area</th><th className="th">What happened</th></tr></thead>
             <tbody>{rows.slice(0, PAGE_SIZE).map((r) => (
-              <tr key={r.id}>
+              <tr key={r.id} className={r.entity_id && LINKS[r.entity] ? "row-link hover:bg-neutral-50" : ""}>
                 <td className="td whitespace-nowrap text-neutral-500">{r.at}</td>
                 <td className="td font-medium">{r.actor}</td>
                 <td className="td">{label(r.entity)}</td>
-                <td className="td">{r.entity_id && LINKS[r.entity] ? <Link href={LINKS[r.entity] + r.entity_id} className="hover:underline">{r.summary}</Link> : r.summary}</td>
+                <td className="td">{r.entity_id && LINKS[r.entity] ? <Link href={LINKS[r.entity] + r.entity_id} className="row-main hover:underline">{r.summary}</Link> : r.summary}</td>
               </tr>))}</tbody>
           </table>)}
       </Card>

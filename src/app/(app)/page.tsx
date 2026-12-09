@@ -93,8 +93,8 @@ export default async function Dashboard() {
               <thead><tr><th className="th">Customer</th><th className="th">Destination</th><th className="th">Travel date</th><th className="th">Pax</th><th className="th">Assigned</th><th className="th">Status</th></tr></thead>
               <tbody>
                 {enquiries.map((e) => (
-                  <tr key={e.id} className="hover:bg-neutral-50">
-                    <td className="td"><Link href={`/enquiries/${e.id}`} className="font-semibold hover:underline">{e.name}</Link><div className="text-xs text-neutral-500">{e.phone}</div></td>
+                  <tr key={e.id} className="row-link hover:bg-neutral-50">
+                    <td className="td"><Link href={`/enquiries/${e.id}`} className="row-main font-semibold hover:underline">{e.name}</Link><div className="text-xs text-neutral-500">{e.phone}</div></td>
                     <td className="td">{e.destination}</td>
                     <td className="td">{date(e.travel_date)}</td>
                     <td className="td">{e.pax}</td>

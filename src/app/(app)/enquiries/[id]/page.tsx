@@ -29,7 +29,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
 
   return (
     <>
-      <PageHeader
+      <PageHeader back={{ href: "/enquiries", label: "Enquiries" }}
         title={`${e.traveller_name ?? e.name} · ${e.destination}`}
         subtitle={`Enquiry #${e.id} · received ${date(e.created_at)} via ${label(e.source)}`}
         action={

@@ -39,9 +39,9 @@ export default async function ReceivablesPage({ searchParams }: PageProps<"/acco
           <table className="w-full">
             <thead><tr><th className="th">Customer</th><th className="th">Booking</th><th className="th">Trip start</th><th className="th text-right">Total</th><th className="th text-right">Paid</th><th className="th text-right">Balance</th><th className="th">Last payment</th></tr></thead>
             <tbody>{list.map((r) => (
-              <tr key={r.id} className="hover:bg-neutral-50">
+              <tr key={r.id} className="row-link hover:bg-neutral-50">
                 <td className="td">{can(user, "customers.view") ? <Link href={`/customers/${r.customer_id}`} className="font-semibold hover:underline">{r.name}</Link> : <b>{r.name}</b>}<div className="text-xs text-neutral-500">{r.phone}</div></td>
-                <td className="td"><Link href={`/bookings/${r.id}`} className="hover:underline">#{r.id} · {r.destination}</Link></td>
+                <td className="td"><Link href={`/bookings/${r.id}`} className="row-main hover:underline">#{r.id} · {r.destination}</Link></td>
                 <td className="td">{date(r.start_date)}<div className="text-xs text-neutral-500">{r.days < 0 ? `in ${-r.days} days` : r.days === 0 ? "today" : `${r.days} days ago`}</div></td>
                 <td className="td text-right">{money(r.total_amount)}</td><td className="td text-right">{money(r.paid)}</td>
                 <td className="td text-right font-bold">{money(r.balance)}</td><td className="td">{date(r.last_paid)}</td>

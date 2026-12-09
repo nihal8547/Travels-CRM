@@ -36,3 +36,13 @@ body {
     background: #404040;
   }
 }
+
+/* Whole-row links: put .row-link on a <tr> and .row-main on its main link.
+   The main link stretches over the row, so a click anywhere opens it, and
+   middle-click / Ctrl+click / keyboard still work like a normal link.
+   Other links, buttons and inputs in the row stay on top and keep working. */
+tr.row-link { position: relative; cursor: pointer; }
+tr.row-link .row-main::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+tr.row-link .row-main:focus-visible { outline: none; }
+tr.row-link .row-main:focus-visible::after { outline: 2px solid #0a0a0a; outline-offset: -2px; }
+tr.row-link :is(a, button, input, select, textarea, label, form):not(.row-main) { position: relative; z-index: 1; }

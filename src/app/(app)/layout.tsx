@@ -2,6 +2,7 @@ import { requireUser, can } from "@/lib/dal";
 import { queryOne } from "@/lib/db";
 import { Sidebar } from "@/components/sidebar";
 import { logout } from "@/app/login/actions";
+import { NavTracker } from "@/components/back-button";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
@@ -29,7 +30,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-8 py-6">{children}</main>
+      <main className="min-w-0 flex-1 px-8 py-6"><NavTracker />{children}</main>
     </div>
   );
 }

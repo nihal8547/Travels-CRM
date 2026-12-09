@@ -58,8 +58,8 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
             <tbody>{rows.slice(0, PAGE_SIZE).map((r) => {
               const p = Number(r.sale) - Number(r.cost);
               return (
-                <tr key={r.id} className="hover:bg-neutral-50">
-                  <td className="td"><Link href={`/bookings/${r.id}`} className="font-semibold hover:underline">#{r.id} · {r.destination}</Link><div className="text-xs text-neutral-500">{r.name}{r.status === "cancelled" ? " · cancelled (money kept)" : ""}</div></td>
+                <tr key={r.id} className="row-link hover:bg-neutral-50">
+                  <td className="td"><Link href={`/bookings/${r.id}`} className="row-main font-semibold hover:underline">#{r.id} · {r.destination}</Link><div className="text-xs text-neutral-500">{r.name}{r.status === "cancelled" ? " · cancelled (money kept)" : ""}</div></td>
                   <td className="td">{date(r.start_date)}</td>
                   <td className="td text-right">{money(r.sale)}</td>
                   <td className="td text-right">{r.cost_items === 0 ? <span className="text-xs font-bold">no costs yet</span> : money(r.cost)}</td>

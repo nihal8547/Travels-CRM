@@ -55,7 +55,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
 
   return (
     <>
-      <PageHeader title={`Booking #${b.id} · ${b.destination}`} subtitle={`${b.traveller_name ? `${b.traveller_name} · contact ${b.name}` : b.name} · ${b.phone}`} action={
+      <PageHeader back={{ href: "/bookings", label: "Bookings" }} title={`Booking #${b.id} · ${b.destination}`} subtitle={`${b.traveller_name ? `${b.traveller_name} · contact ${b.name}` : b.name} · ${b.phone}`} action={
         <div className="flex flex-wrap items-center gap-2">
           {can(user, "documents.view") && <>
             <a href={`/files/invoice/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Invoice PDF</a>

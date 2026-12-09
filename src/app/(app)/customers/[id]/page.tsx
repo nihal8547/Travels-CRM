@@ -25,7 +25,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!c) notFound();
   return (
     <>
-      <PageHeader title={c.name} subtitle={c.phone} action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn-outline">+ New enquiry</Link> : undefined} />
+      <PageHeader back={{ href: "/customers", label: "Customers" }} title={c.name} subtitle={c.phone} action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn-outline">+ New enquiry</Link> : undefined} />
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Card title="Profile">
           <ActionForm action={updateCustomer} className="grid grid-cols-2 gap-4">

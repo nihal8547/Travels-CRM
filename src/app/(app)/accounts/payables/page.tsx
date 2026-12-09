@@ -37,8 +37,8 @@ export default async function PayablesPage() {
         <Card title="Vendors (booking costs)">
           {vendor.length === 0 ? <Empty>No unpaid vendor costs.</Empty> : (
             <table className="w-full"><tbody>{vendor.map((v) => (
-              <tr key={v.id}>
-                <td className="td"><Link href={`/bookings/${v.booking_id}`} className="font-medium hover:underline">#{v.booking_id} · {v.destination}</Link>
+              <tr key={v.id} className="row-link hover:bg-neutral-50">
+                <td className="td"><Link href={`/bookings/${v.booking_id}`} className="row-main font-medium hover:underline">#{v.booking_id} · {v.destination}</Link>
                   <div className="text-xs text-neutral-500">{label(v.category)}{v.vendor ? ` · ${v.vendor}` : ""}{v.description ? ` · ${v.description}` : ""}{v.booking_status === "cancelled" ? " · booking cancelled" : ""}</div></td>
                 <td className={`td text-xs ${v.start_date < today ? "font-bold" : ""}`}>Trip {date(v.start_date)}</td>
                 <td className="td text-right font-semibold">{money(v.amount)}</td>

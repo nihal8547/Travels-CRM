@@ -22,9 +22,9 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
           <table className="w-full">
             <thead><tr><th className="th">Time</th><th className="th">Message</th><th className="th">To</th><th className="th">Channel</th><th className="th">Status</th></tr></thead>
             <tbody>{rows.map((n) => (
-              <tr key={n.id}>
+              <tr key={n.id} className={n.booking_id ? "row-link hover:bg-neutral-50" : ""}>
                 <td className="td whitespace-nowrap">{n.at}</td>
-                <td className="td">{n.title}{n.booking_id && <span className="text-xs text-neutral-500"> · <Link href={`/bookings/${n.booking_id}`} className="underline">#{n.booking_id}</Link></span>}
+                <td className="td">{n.title}{n.booking_id && <span className="text-xs text-neutral-500"> · <Link href={`/bookings/${n.booking_id}`} className="row-main underline">#{n.booking_id}</Link></span>}
                   {n.error && n.status !== "cancelled" && <div className="mt-1 text-xs text-neutral-600">⚠ {n.error}</div>}</td>
                 <td className="td">{n.name}<div className="text-xs text-neutral-500">{n.to_addr}</div></td>
                 <td className="td">{n.channel === "whatsapp" ? "WhatsApp" : "Email"}</td>

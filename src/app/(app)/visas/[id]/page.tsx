@@ -24,7 +24,7 @@ export default async function VisaPage({ params }: PageProps<"/visas/[id]">) {
   ]);
   return (
     <>
-      <PageHeader title={`${v.country} ${label(v.visa_type)} visa · ${v.traveller}`}
+      <PageHeader back={{ href: "/visas", label: "Visas" }} title={`${v.country} ${label(v.visa_type)} visa · ${v.traveller}`}
         subtitle={`${v.name} · ${v.phone}`}
         action={<div className="flex items-center gap-3"><Badge value={v.status} /><Link href={`/customers/${v.customer_id}`} className="btn-outline">Customer</Link></div>} />
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">

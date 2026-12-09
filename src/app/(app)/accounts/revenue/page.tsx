@@ -54,7 +54,7 @@ export default async function RevenuePage({ searchParams }: PageProps<"/accounts
         <Card title="Top customers">
           {top.length === 0 ? <Empty>No payments in this period.</Empty> : (
             <table className="w-full"><tbody>{top.map((c) => (
-              <tr key={c.customer_id}><td className="td"><Link href={`/customers/${c.customer_id}`} className="hover:underline">{c.name}</Link></td><td className="td text-neutral-500">{c.n}</td><td className="td text-right font-semibold">{money(c.total)}</td></tr>))}
+              <tr key={c.customer_id} className="row-link hover:bg-neutral-50"><td className="td"><Link href={`/customers/${c.customer_id}`} className="row-main hover:underline">{c.name}</Link></td><td className="td text-neutral-500">{c.n}</td><td className="td text-right font-semibold">{money(c.total)}</td></tr>))}
             </tbody></table>)}
         </Card>
       </div>
