@@ -4,7 +4,7 @@ export const PERMISSION_GROUPS = [
   { area: "Dashboard", items: [["dashboard.view", "See dashboard"]] },
   { area: "Enquiries", items: [["enquiries.view", "See enquiries"], ["enquiries.edit", "Add and update enquiries"], ["enquiries.pay", "Mark enquiries as paid"]] },
   { area: "Customers", items: [["customers.view", "See customers"], ["customers.edit", "Edit customer details"]] },
-  { area: "Bookings", items: [["bookings.view", "See bookings"], ["bookings.edit", "Change booking status"]] },
+  { area: "Bookings", items: [["bookings.view", "See bookings"], ["bookings.edit", "Mark trips completed"], ["bookings.manage", "Edit booking price and dates, void payments, cancel and refund"]] },
   { area: "Payments", items: [["payments.view", "See payments"], ["payments.record", "Record payments"]] },
   { area: "Daily Operations", items: [["operations.view", "See operations"], ["operations.edit", "Add and complete tasks"]] },
   { area: "Price Master", items: [["packages.view", "See packages and prices"], ["packages.edit", "Add and hide packages"]] },

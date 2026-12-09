@@ -35,10 +35,10 @@ export default async function OfficeExpensesPage({ searchParams }: PageProps<"/a
       <div>
         <div className="mb-4">
           <RangeForm from={from} to={to} extra={<>
-            <div><label className="lbl" htmlFor="category">Category</label>
-              <select id="category" name="category" defaultValue={category ?? ""} className="input w-40"><option value="">All</option>{OFFICE_CATEGORIES.map((c) => <option key={c} value={c}>{label(c)}</option>)}</select></div>
-            <div><label className="lbl" htmlFor="status">Status</label>
-              <select id="status" name="status" defaultValue={status ?? ""} className="input w-32"><option value="">All</option><option value="paid">Paid</option><option value="unpaid">Not paid</option></select></div>
+            <div><label className="lbl" htmlFor="f_category">Category</label>
+              <select id="f_category" name="category" defaultValue={category ?? ""} className="input w-40"><option value="">All</option>{OFFICE_CATEGORIES.map((c) => <option key={c} value={c}>{label(c)}</option>)}</select></div>
+            <div><label className="lbl" htmlFor="f_status">Status</label>
+              <select id="f_status" name="status" defaultValue={status ?? ""} className="input w-32"><option value="">All</option><option value="paid">Paid</option><option value="unpaid">Not paid</option></select></div>
           </>} />
         </div>
         <Card title={`Office expenses · ${money(t?.total ?? 0)}`} action={<span className="text-xs text-neutral-500">{t?.n ?? 0} items · {money(t?.unpaid ?? 0)} not paid</span>}>
@@ -75,7 +75,7 @@ export default async function OfficeExpensesPage({ searchParams }: PageProps<"/a
             <Field label="Amount" name="amount" type="number" min={0.01} step="0.01" required className="col-span-2" />
             <Field label="Paid to" name="payee" placeholder="e.g. Landlord, Ooredoo" className="col-span-2" />
             <Field label="Details" name="description" placeholder="e.g. December office rent" className="col-span-2" />
-            <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" name="paid" defaultChecked /> Already paid</label>
+            <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" name="paid" /> Already paid (leave empty for a bill to pay later)</label>
             <Field label="Paid by" name="method" defaultValue="bank_transfer" options={METHODS.map((m) => ({ value: m, label: label(m) }))} />
             <Field label="Due date (if not paid)" name="due_on" type="date" />
             <Field label="Reference" name="reference" className="col-span-2" />

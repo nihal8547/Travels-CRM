@@ -2,7 +2,9 @@
 
 A web app to run a travel business: enquiries, payments, bookings, accounts, daily operations, visas, customer documents, PDF invoices and vouchers, costs and profit, staff commissions, price master, vendors, automatic WhatsApp/email notifications, an activity log, Excel export, daily backups and reports. Minimal black-and-white UI.
 
-**Main flow:** Enquiry → Mark as paid (records the payment and creates the booking in one step) → Booking and operations.
+**Main flow:** Enquiry → Create booking (records the first payment, or none for customers who pay later) → Booking and operations.
+
+Before real use, follow [docs/GO-LIVE.md](docs/GO-LIVE.md) (new secrets, HTTPS, off-site backups, email).
 Quotations are optional: add one to an enquiry only when a customer asks.
 
 ## Stack
@@ -35,8 +37,9 @@ The sidebar is grouped into dropdowns: **Sales**, **Operations**, **Finance**, *
 | Bookings | Upcoming, balance due, past. Detail with payments, balance, status, trip tasks, costs and profit, visas, documents, and **Invoice PDF** / **Voucher PDF** buttons |
 | Visas | Visa applications per traveller: status (documents pending, submitted, approved, rejected), dates, visa number, validity, fee. Tabs for in progress and expiring in 30 days; the dashboard warns about expiring visas |
 | Documents | Every uploaded file (passport, visa, ticket, hotel voucher, ID, photo). Upload on a customer or booking page: PDF, JPG, PNG or WebP up to 8 MB |
-| Accounts | **Summary**: revenue received, expenses paid, money to receive and to pay, profit and loss, cash flow and month-by-month for any dates. **Revenue**: payments by month, method and customer. **Office expenses**: rent, salaries, bills and other costs, paid or still due. **To receive**: open customer balances, grouped by age. **To pay**: unpaid vendor costs and office bills, with Mark paid |
-| Expenses & Profit | Sale, vendor costs, profit and margin per booking for a date range, plus money collected from customers and paid out to vendors |
+| Accounts | **Summary**: net profit, money received and what is owed (with change vs last month), profit and loss, cash flow, a 12-month chart, a "what the words mean" box, quick ranges (this/last month, this/last year) and a **Profit and loss PDF**. **Money received**: payments and refunds by month, method and customer. **Office expenses**: rent, salaries, bills and other costs, paid or still due. **To receive**: open customer balances, grouped by age. **To pay**: unpaid vendor costs and office bills, with Mark paid |
+| Expenses & Profit | Sale, vendor costs, profit and margin per booking for a date range, plus money collected from customers and paid out to vendors. Filter **No costs yet** to find trips whose costs were not entered |
+| Booking page | Payments and refunds (each with a receipt PDF), **Void** a wrong entry with a reason, **Correct this booking** (price, dates, travellers, traveller name, invoice date), **Cancel** with a reason and optional refund, costs in any currency with an exchange rate, editable costs |
 | Commissions | Sales, profit, monthly target progress and commission per staff member. Staff see only their own numbers |
 | Activity Log | Who changed what and when, with filters. It can't be edited from the app |
 | Payments | All payments by date range with totals |
@@ -82,7 +85,7 @@ npm run dev                 # or: npm run build && npm start
 
 ## Roles and permissions
 
-Every page and every action checks a permission (39 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
+Every page and every action checks a permission (40 in total, listed in `src/lib/permissions.ts`). There are two built-in roles. **Admin** always has everything and can't be changed, and **Staff** covers daily work and can be edited. You can add your own roles, such as Accounts or Operations. Some safety rules apply:
 - Nobody can change their own role, or give a role or permission they don't have themselves.
 - A role can't be deleted while staff still use it.
 - Changes take effect on the user's next click.
@@ -109,7 +112,7 @@ Admins can also press **Run reminders now** on the Notifications page. A reminde
 
 With Docker, the `backup` service saves a full database backup every day at `BACKUP_TIME` (default 02:30, Qatar time) into the `backups` volume and keeps `BACKUP_KEEP_DAYS` days (default 14). If the server was off at that time, the backup is made as soon as it is back. The app shows these files under **Settings → Backup & Export**, where you can download them. **Backup now** downloads a fresh full backup straight away.
 
-Keep a copy off the server too: download a backup now and then, or copy the volume to other storage.
+Keep a copy off the server too: the optional `offsite` service copies every daily backup to Google Drive, S3 or other storage with rclone. See [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
 Restore a daily backup (this replaces all current data):
 
@@ -142,7 +145,17 @@ Set `DB_DEBUG=true` to log every SQL query with its time.
 - One connection pool per process, created on first use; transactions always release their connection.
 - All SQL uses `$1` parameters. Password hashes are never selected outside login.
 - Every page, server action and API call checks permissions on the server; hiding a button is never the only protection.
-- Mark as paid and Record payment lock the row, so double clicks can't create two bookings or overpay.
+- Create booking and Record payment lock the row, so double clicks can't create two bookings or overpay.
+
+### How money is counted (one definition everywhere)
+
+`ops.booking_money` (a view in `db/schema.sql`) is the single source for every page, report, export and PDF:
+
+- **Sale** = trip price; for a cancelled trip, the money kept (paid minus refunded).
+- **Vendor costs** count for cancelled trips too (money lost). Remove a cost the vendor gives back.
+- **Profit** = sale − vendor costs. **Net profit** = profits − office expenses. Both by the month the trip starts.
+- **Money received** = payments − refunds, by the day money moved (`finance.money`). Voided entries never count.
+- Payments are never deleted: a wrong one is voided with a reason, and every change is in the activity log.
 - Login is rate-limited (8 tries per 15 minutes per IP and email) and gives the same message for a wrong email or password.
 - The Docker image caps the JavaScript heap at 384 MB (`NODE_OPTIONS`). Under sustained load the live heap levels off near 100 MB and the container near 300 MB.
 - The app runs as a non-root user in Docker, and PostgreSQL is not published outside the Docker network.

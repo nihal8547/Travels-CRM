@@ -79,3 +79,13 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
     </Link>
   );
 }
+
+// A short plain-language explanation shown under a number or a heading.
+export function Tip({ children }: { children: ReactNode }) {
+  return <p className="mt-2 rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-600"><span className="mr-1 font-semibold">ⓘ</span>{children}</p>;
+}
+
+// A warning line (black border), used for things that need attention.
+export function Warning({ children }: { children: ReactNode }) {
+  return <div className="mb-4 rounded-xl border-2 border-neutral-950 bg-white px-4 py-3 text-sm">{children}</div>;
+}

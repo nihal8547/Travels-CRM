@@ -14,15 +14,15 @@ export default async function ReceivablesPage({ searchParams }: PageProps<"/acco
   const bucket = BUCKETS.find(([b]) => b === age)?.[0] ?? null;
   const rows = await query<{ id: string; customer_id: string; name: string; phone: string; destination: string; start_date: string; total_amount: string; paid: string; balance: string; days: number; age: string; last_paid: string | null }>(
     `SELECT * FROM (
-       SELECT b.id, b.customer_id, c.name, c.phone, b.destination, b.start_date::text, b.total_amount, coalesce(p.paid,0) AS paid,
-              b.total_amount - coalesce(p.paid,0) AS balance, (current_date - b.start_date) AS days, p.last_paid::text,
+       SELECT b.id, b.customer_id, coalesce(b.traveller_name, c.name) AS name, c.phone, b.destination, b.start_date::text, b.total_amount, m.paid,
+              m.balance, (current_date - b.start_date) AS days, m.last_paid::text,
               CASE WHEN b.start_date > current_date THEN 'upcoming'
                    WHEN current_date - b.start_date <= 30 THEN '0_30'
                    WHEN current_date - b.start_date <= 60 THEN '31_60'
                    WHEN current_date - b.start_date <= 90 THEN '61_90' ELSE '90_plus' END AS age
          FROM ops.bookings b JOIN crm.customers c ON c.id = b.customer_id
-         LEFT JOIN (SELECT booking_id, sum(amount) AS paid, max(paid_at)::date AS last_paid FROM finance.payments GROUP BY booking_id) p ON p.booking_id = b.id
-        WHERE b.status <> 'cancelled' AND b.total_amount > coalesce(p.paid,0)) r
+         JOIN ops.booking_money m ON m.id = b.id
+        WHERE m.balance > 0) r
       ORDER BY r.start_date LIMIT 1000`);
   const sums = Object.fromEntries(BUCKETS.map(([b]) => [b, rows.filter((r) => r.age === b).reduce((s, r) => s + Number(r.balance), 0)]));
   const total = rows.reduce((s, r) => s + Number(r.balance), 0);

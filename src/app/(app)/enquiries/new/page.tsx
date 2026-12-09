@@ -14,7 +14,10 @@ export default async function NewEnquiryPage() {
       <Card className="max-w-3xl">
         <ActionForm action={createEnquiry} className="grid grid-cols-2 gap-4">
           <Field label="Customer name" name="name" required />
-          <Field label="Phone (with country code)" name="phone" required placeholder="+974…" />
+          <div>
+            <Field label="Phone" name="phone" required placeholder="+974 5555 1234" />
+            <p className="mt-1 text-xs text-neutral-500">8-digit Qatar numbers get +974 automatically. A family member using the same phone is fine: their own name is kept on the trip and invoice.</p>
+          </div>
           <Field label="Email" name="email" type="email" />
           <Field label="Source" name="source" required defaultValue="phone" options={[
             { value: "phone", label: "Phone" }, { value: "whatsapp", label: "WhatsApp" }, { value: "walk_in", label: "Walk-in" },

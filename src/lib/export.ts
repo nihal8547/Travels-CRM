@@ -29,32 +29,32 @@ export const EXPORTS: Record<string, { title: string; perm: Permission; load: (f
   }) },
   bookings: { title: "Bookings", perm: "bookings.view", load: async (from, to) => ({
     name: "Bookings",
-    columns: ["ID", "Customer", "Phone", "Destination", "Start", "End", "Pax", "Package", "Status", "Total", "Paid", "Balance"],
+    columns: ["ID", "Customer", "Traveller", "Phone", "Destination", "Start", "End", "Pax", "Package", "Status", "Price", "Paid (after refunds)", "Balance", "Sale", "Vendor costs", "Profit"],
     rows: (await query<Record<string, string | null>>(
-      `SELECT b.id, c.name, c.phone, b.destination, b.start_date::text, b.end_date::text, b.pax, p.name AS package, b.status, b.total_amount,
-              coalesce((SELECT sum(amount) FROM finance.payments x WHERE x.booking_id = b.id), 0) AS paid
-         FROM ops.bookings b JOIN crm.customers c ON c.id = b.customer_id LEFT JOIN ops.packages p ON p.id = b.package_id
+      `SELECT b.id, c.name, b.traveller_name, c.phone, b.destination, b.start_date::text, b.end_date::text, b.pax, p.name AS package, b.status, b.total_amount,
+              m.paid, m.balance, m.sale, m.cost, m.profit
+         FROM ops.bookings b JOIN ops.booking_money m ON m.id = b.id JOIN crm.customers c ON c.id = b.customer_id LEFT JOIN ops.packages p ON p.id = b.package_id
         WHERE b.start_date BETWEEN $1 AND $2 ORDER BY b.start_date, b.id LIMIT ${LIMIT}`, [from, to]))
-      .map((r) => [n(r.id), r.name, r.phone, r.destination, r.start_date, r.end_date, n(r.pax), r.package, r.status, n(r.total_amount), n(r.paid), Number(r.total_amount) - Number(r.paid)]),
+      .map((r) => [n(r.id), r.name, r.traveller_name, r.phone, r.destination, r.start_date, r.end_date, n(r.pax), r.package, r.status, n(r.total_amount), n(r.paid), n(r.balance), n(r.sale), n(r.cost), n(r.profit)]),
   }) },
   payments: { title: "Payments", perm: "payments.view", load: async (from, to) => ({
     name: "Payments",
-    columns: ["ID", "Date", "Booking", "Customer", "Method", "Reference", "Received by", "Amount"],
+    columns: ["ID", "Date", "Booking", "Customer", "Type", "Method", "Reference", "Received by", "Amount"],
     rows: (await query<Record<string, string | null>>(
-      `SELECT p.id, to_char(p.paid_at, 'YYYY-MM-DD HH24:MI') AS paid_at, p.booking_id, c.name, p.method, p.reference, u.name AS staff, p.amount
-         FROM finance.payments p JOIN ops.bookings b ON b.id = p.booking_id JOIN crm.customers c ON c.id = b.customer_id
+      `SELECT p.id, to_char(p.paid_at, 'YYYY-MM-DD HH24:MI') AS paid_at, p.booking_id, c.name, p.kind, p.method, p.reference, u.name AS staff, p.amount
+         FROM finance.money p JOIN ops.bookings b ON b.id = p.booking_id JOIN crm.customers c ON c.id = b.customer_id
          LEFT JOIN auth.users u ON u.id = p.received_by
         WHERE p.paid_at::date BETWEEN $1 AND $2 ORDER BY p.paid_at LIMIT ${LIMIT}`, [from, to]))
-      .map((r) => [n(r.id), r.paid_at, n(r.booking_id), r.name, r.method, r.reference, r.staff, n(r.amount)]),
+      .map((r) => [n(r.id), r.paid_at, n(r.booking_id), r.name, r.kind, r.method, r.reference, r.staff, n(r.amount)]),
   }) },
   expenses: { title: "Expenses", perm: "expenses.view", load: async (from, to) => ({
     name: "Expenses",
-    columns: ["ID", "Booking", "Trip start", "Category", "Vendor", "Description", "Amount", "Paid", "Paid on"],
+    columns: ["ID", "Booking", "Trip start", "Category", "Vendor", "Description", "Amount", "Paid", "Paid on", "Currency", "Original amount", "Rate"],
     rows: (await query<Record<string, string | null | boolean>>(
-      `SELECT e.id, e.booking_id, b.start_date::text, e.category, v.name AS vendor, e.description, e.amount, e.paid, e.paid_on::text
+      `SELECT e.id, e.booking_id, b.start_date::text, e.category, v.name AS vendor, e.description, e.amount, e.paid, e.paid_on::text, e.currency, e.orig_amount, e.fx_rate
          FROM finance.expenses e JOIN ops.bookings b ON b.id = e.booking_id LEFT JOIN ops.vendors v ON v.id = e.vendor_id
         WHERE b.start_date BETWEEN $1 AND $2 ORDER BY b.start_date, e.id LIMIT ${LIMIT}`, [from, to]))
-      .map((r) => [n(r.id), n(r.booking_id), r.start_date as string, r.category as string, r.vendor as string, r.description as string, n(r.amount), r.paid ? "Yes" : "No", r.paid_on as string]),
+      .map((r) => [n(r.id), n(r.booking_id), r.start_date as string, r.category as string, r.vendor as string, r.description as string, n(r.amount), r.paid ? "Yes" : "No", r.paid_on as string, r.currency as string, r.orig_amount ? n(r.orig_amount) : null, r.fx_rate ? n(r.fx_rate) : null]),
   }) },
   office_expenses: { title: "Office expenses", perm: "accounts.view", load: async (from, to) => ({
     name: "Office expenses",
@@ -68,11 +68,10 @@ export const EXPORTS: Record<string, { title: string; perm: Permission; load: (f
     name: "To receive",
     columns: ["Booking", "Customer", "Phone", "Destination", "Trip start", "Total", "Paid", "Balance"],
     rows: (await query<Record<string, string | null>>(
-      `SELECT b.id, c.name, c.phone, b.destination, b.start_date::text, b.total_amount, coalesce(p.paid,0) AS paid
-         FROM ops.bookings b JOIN crm.customers c ON c.id = b.customer_id
-         LEFT JOIN (SELECT booking_id, sum(amount) AS paid FROM finance.payments GROUP BY booking_id) p ON p.booking_id = b.id
-        WHERE b.status <> 'cancelled' AND b.total_amount > coalesce(p.paid,0) ORDER BY b.start_date LIMIT ${LIMIT}`))
-      .map((r) => [n(r.id), r.name, r.phone, r.destination, r.start_date, n(r.total_amount), n(r.paid), Number(r.total_amount) - Number(r.paid)]),
+      `SELECT b.id, coalesce(b.traveller_name, c.name) AS name, c.phone, b.destination, b.start_date::text, b.total_amount, m.paid, m.balance
+         FROM ops.bookings b JOIN ops.booking_money m ON m.id = b.id JOIN crm.customers c ON c.id = b.customer_id
+        WHERE m.balance > 0 ORDER BY b.start_date LIMIT ${LIMIT}`))
+      .map((r) => [n(r.id), r.name, r.phone, r.destination, r.start_date, n(r.total_amount), n(r.paid), n(r.balance)]),
   }) },
   visas: { title: "Visas", perm: "visas.view", load: async (from, to) => ({
     name: "Visas",

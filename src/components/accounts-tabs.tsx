@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 const TABS = [
   ["/accounts", "Summary"],
-  ["/accounts/revenue", "Revenue"],
+  ["/accounts/revenue", "Money received"],
   ["/accounts/expenses", "Office expenses"],
   ["/accounts/receivables", "To receive"],
   ["/accounts/payables", "To pay"],

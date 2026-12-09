@@ -53,7 +53,7 @@ Lists return `{ "data": [...], "next_offset": 25 }`. Pass `?offset=25` to get th
 | GET | `/api/v1/customers/:id` | read | Customer with enquiries and bookings |
 | GET | `/api/v1/bookings?status=&from=&to=` | read | List bookings with paid and balance. from and to filter the start date |
 | GET | `/api/v1/bookings/:id` | read | Booking with payments and operations |
-| PATCH | `/api/v1/bookings/:id` | write | Set `status`: confirmed, completed or cancelled |
+| PATCH | `/api/v1/bookings/:id` | write | Set `status`: confirmed, completed or cancelled. For cancelled, also `cancel_reason` and optional `refund_amount`, `refund_method` |
 | POST | `/api/v1/bookings/:id/payments` | write | Record a payment |
 | GET | `/api/v1/payments?from=&to=` | read | List payments |
 | GET | `/api/v1/packages` | read | Active packages and prices |
