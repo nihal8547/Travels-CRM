@@ -1,5 +1,5 @@
 # Usage:
-#   cp .env.example .env   (fill in SESSION_SECRET, POSTGRES_PASSWORD, CRON_SECRET)
+#   cp .env.example .env   (fill in SESSION_SECRET, POSTGRES_PASSWORD, AUTOMATION_URL, AUTOMATION_SECRET)
 #   docker compose up -d --build
 #   docker compose exec app node scripts/seed.mjs --email you@example.com --password 'YourStrongPass' --name "Your Name"
 services:
@@ -30,9 +30,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Qatar}
       CURRENCY: ${CURRENCY:-QAR}
-      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
-      NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
-      CRON_SECRET: ${CRON_SECRET:-}
+      AUTOMATION_URL: ${AUTOMATION_URL:-}
+      AUTOMATION_SECRET: ${AUTOMATION_SECRET:-}
       DB_DEBUG: ${DB_DEBUG:-false}
       BACKUP_DIR: /backups
     volumes:
@@ -61,6 +60,41 @@ services:
       - ./scripts/backup.sh:/backup.sh:ro
     entrypoint: ["sh", "/backup.sh"]
 
+  # HTTPS (optional, recommended): docker compose --profile https up -d
+  # Needs DOMAIN in .env and the domain's DNS pointing to this server.
+  https:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Off-site copies of the daily backups (optional, recommended): docker compose --profile offsite up -d
+  # Needs OFFSITE_REMOTE in .env and deploy/rclone.conf (see docs/GO-LIVE.md).
+  offsite:
+    image: rclone/rclone:1
+    profiles: ["offsite"]
+    restart: unless-stopped
+    environment:
+      OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-90}
+    volumes:
+      - backups:/backups:ro
+      - ./deploy/rclone.conf:/config/rclone/rclone.conf:ro
+      - ./scripts/offsite.sh:/offsite.sh:ro
+    entrypoint: ["sh", "/offsite.sh"]
+
 volumes:
   pgdata:
   backups:
+  caddy_data:
+  caddy_config:

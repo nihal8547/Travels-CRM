@@ -50,3 +50,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# rclone credentials for off-site backups (never commit)
+deploy/rclone.conf

@@ -16,6 +16,7 @@ export async function addOfficeExpense(fd: FormData, actorId: number | null) {
   const description = str(fd, "description", { max: 200 });
   const dueOn = dateStr(fd, "due_on");
   const paid = fd.get("paid") === "on" || fd.get("paid") === "true";
+  if (paid && dueOn && dueOn > spentOn) throw new FormError("You ticked \"Already paid\" and also gave a due date. Untick it for a bill to pay later, or remove the due date.");
   const method = paid ? oneOf(fd, "method", METHODS, "cash") : null;
   const paidOn = paid ? dateStr(fd, "paid_on") ?? spentOn : null;
   const reference = str(fd, "reference", { max: 120 });

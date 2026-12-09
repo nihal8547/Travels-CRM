@@ -12,11 +12,11 @@ export default async function RevenuePage({ searchParams }: PageProps<"/accounts
   // One pass over the payments in the range; grouping sets give totals by month, by method and overall.
   const [rows, top] = await Promise.all([query<{ month: string | null; method: string | null; total: string; n: number }>(
     `SELECT to_char(paid_at, 'YYYY-MM') AS month, method, sum(amount) AS total, count(*)::int AS n
-       FROM finance.payments WHERE paid_at::date BETWEEN $1 AND $2
+       FROM finance.money WHERE paid_at::date BETWEEN $1 AND $2
       GROUP BY GROUPING SETS ((to_char(paid_at, 'YYYY-MM')), (method), ())`, [from, to]),
     query<{ customer_id: string; name: string; total: string; n: number }>(
     `SELECT c.id AS customer_id, c.name, sum(p.amount) AS total, count(*)::int AS n
-       FROM finance.payments p JOIN ops.bookings b ON b.id = p.booking_id JOIN crm.customers c ON c.id = b.customer_id
+       FROM finance.money p JOIN ops.bookings b ON b.id = p.booking_id JOIN crm.customers c ON c.id = b.customer_id
       WHERE p.paid_at::date BETWEEN $1 AND $2 GROUP BY c.id, c.name ORDER BY sum(p.amount) DESC LIMIT 10`, [from, to]),
   ]);
   const all = rows.find((r) => r.month === null && r.method === null);
@@ -30,8 +30,8 @@ export default async function RevenuePage({ searchParams }: PageProps<"/accounts
         <Link href={`/payments?from=${from}&to=${to}`} className="btn-outline">See every payment →</Link>
       </div>
       <div className="mb-4 grid grid-cols-3 gap-4">
-        <Stat label="Revenue received" value={money(total)} />
-        <Stat label="Payments" value={all?.n ?? 0} />
+        <Stat label="Money received" value={money(total)} note="Payments minus refunds" />
+        <Stat label="Payments and refunds" value={all?.n ?? 0} />
         <Stat label="Average payment" value={money(all?.n ? total / all.n : 0)} />
       </div>
       <div className="grid gap-4 xl:grid-cols-3">

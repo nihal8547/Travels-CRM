@@ -53,7 +53,7 @@ Lists return `{ "data": [...], "next_offset": 25 }`. Pass `?offset=25` to get th
 | GET | `/api/v1/customers/:id` | read | Customer with enquiries and bookings |
 | GET | `/api/v1/bookings?status=&from=&to=` | read | List bookings with paid and balance. from and to filter the start date |
 | GET | `/api/v1/bookings/:id` | read | Booking with payments and operations |
-| PATCH | `/api/v1/bookings/:id` | write | Set `status`: confirmed, completed or cancelled |
+| PATCH | `/api/v1/bookings/:id` | write | Set `status`: confirmed, completed or cancelled. For cancelled, also `cancel_reason` and optional `refund_amount`, `refund_method` |
 | POST | `/api/v1/bookings/:id/payments` | write | Record a payment |
 | GET | `/api/v1/payments?from=&to=` | read | List payments |
 | GET | `/api/v1/packages` | read | Active packages and prices |
@@ -133,7 +133,7 @@ Each webhook call waits up to 8 seconds. The result of the last call is shown on
 
 ## WhatsApp and email messages
 
-Automatic customer messages are posted as `{ channel: "whatsapp" | "email", to, message, event }` to the notification webhook URL set in **Integrations** (or `NOTIFY_WEBHOOK_URL` in `.env`). If a bearer token is set, it is sent as `Authorization: Bearer <token>`. A simple n8n workflow is a **Webhook** node, then an **IF** on `channel`, then the **WhatsApp Business Cloud** node or the **Send Email** node.
+Automatic WhatsApp and email messages are planned and sent by n8n (Evolution API for WhatsApp) with its own database. The CRM posts each change to `<AUTOMATION_URL>/events` with the `x-travels-secret` header, and n8n reads `GET /api/automation/sync` (same header) every night. See `automation/README.md`.
 
 ## Activity log
 

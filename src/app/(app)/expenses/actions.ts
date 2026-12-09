@@ -43,3 +43,16 @@ export async function deleteExpense(fd: FormData) {
     refresh(e.booking_id);
   } catch { /* already gone */ }
 }
+
+export async function updateExpense(_: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requirePermission("expenses.edit");
+  try {
+    const e = await svc.updateExpense(id(fd.get("id")), fd);
+    logActivity(userActor(user), "update", "expense", Number(e.booking_id),
+      `Changed ${label(e.category)} cost on booking #${e.booking_id}: ${money(e.old_amount)} → ${money(e.amount)}`);
+    refresh(e.booking_id);
+    return { ok: "Cost saved." };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+}

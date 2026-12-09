@@ -4,11 +4,11 @@ import { query } from "./db";
 // Connection settings saved from the Integrations page. A value saved there
 // wins over the same setting in the environment (.env).
 export const COMPANY_KEYS = ["company_name", "company_address", "company_phone", "company_email", "company_reg_no", "invoice_note"] as const;
-export type ConfigKey = "notify_webhook_url" | "notify_webhook_token" | "commission_base" | (typeof COMPANY_KEYS)[number];
+export type ConfigKey = "automation_url" | "automation_secret" | "commission_base" | (typeof COMPANY_KEYS)[number];
 
 const ENV_FALLBACK: Partial<Record<ConfigKey, string | undefined>> = {
-  notify_webhook_url: process.env.NOTIFY_WEBHOOK_URL,
-  notify_webhook_token: process.env.NOTIFY_WEBHOOK_TOKEN,
+  automation_url: process.env.AUTOMATION_URL,
+  automation_secret: process.env.AUTOMATION_SECRET,
   company_name: process.env.COMPANY_NAME,
 };
 

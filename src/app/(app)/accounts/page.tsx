@@ -3,104 +3,123 @@ import { requirePermission, can } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { date, label, money } from "@/lib/format";
 import { monthRange } from "@/lib/range";
-import { Card, Empty, Stat } from "@/components/ui";
+import { change, lastTwelveMonths, monthly, periodSummary, previousPeriod } from "@/lib/finance";
+import { Card, Empty, Stat, Tip, Warning } from "@/components/ui";
 import { RangeForm } from "@/components/range-form";
-
-type Sum = { money_in: string; vendor_paid: string; office_paid: string; sales: string; cost_of_sales: string; office_spent: string; receivable: string; payable_vendor: string; payable_office: string };
+import { MonthChart } from "@/components/month-chart";
 
 export default async function AccountsSummary({ searchParams }: PageProps<"/accounts">) {
   const user = await requirePermission("accounts.view");
   const { from, to } = monthRange(await searchParams);
-  const [s, months, byCat] = await Promise.all([
-    queryOne<Sum>(
-      `SELECT
-         (SELECT coalesce(sum(amount),0) FROM finance.payments WHERE paid_at::date BETWEEN $1 AND $2) AS money_in,
-         (SELECT coalesce(sum(amount),0) FROM finance.expenses WHERE paid AND paid_on BETWEEN $1 AND $2) AS vendor_paid,
-         (SELECT coalesce(sum(amount),0) FROM finance.office_expenses WHERE paid AND paid_on BETWEEN $1 AND $2) AS office_paid,
-         (SELECT coalesce(sum(total_amount),0) FROM ops.bookings WHERE status <> 'cancelled' AND start_date BETWEEN $1 AND $2) AS sales,
-         (SELECT coalesce(sum(e.amount),0) FROM finance.expenses e JOIN ops.bookings b ON b.id = e.booking_id
-           WHERE b.status <> 'cancelled' AND b.start_date BETWEEN $1 AND $2) AS cost_of_sales,
-         (SELECT coalesce(sum(amount),0) FROM finance.office_expenses WHERE spent_on BETWEEN $1 AND $2) AS office_spent,
-         (SELECT coalesce(sum(greatest(b.total_amount - coalesce(p.paid,0), 0)),0) FROM ops.bookings b
-            LEFT JOIN (SELECT booking_id, sum(amount) AS paid FROM finance.payments GROUP BY booking_id) p ON p.booking_id = b.id
-           WHERE b.status <> 'cancelled') AS receivable,
-         (SELECT coalesce(sum(amount),0) FROM finance.expenses WHERE NOT paid) AS payable_vendor,
-         (SELECT coalesce(sum(amount),0) FROM finance.office_expenses WHERE NOT paid) AS payable_office`, [from, to]),
-    // Month by month inside the range.
-    query<{ month: string; money_in: string; money_out: string; sales: string; costs: string; office: string }>(
-      `WITH m AS (SELECT generate_series(date_trunc('month', $1::date), date_trunc('month', $2::date), interval '1 month')::date AS month)
-       SELECT to_char(m.month, 'YYYY-MM') AS month,
-              (SELECT coalesce(sum(amount),0) FROM finance.payments WHERE paid_at::date BETWEEN greatest(m.month, $1::date) AND least((m.month + interval '1 month - 1 day')::date, $2::date)) AS money_in,
-              (SELECT coalesce(sum(amount),0) FROM finance.expenses WHERE paid AND paid_on BETWEEN greatest(m.month, $1::date) AND least((m.month + interval '1 month - 1 day')::date, $2::date))
-            + (SELECT coalesce(sum(amount),0) FROM finance.office_expenses WHERE paid AND paid_on BETWEEN greatest(m.month, $1::date) AND least((m.month + interval '1 month - 1 day')::date, $2::date)) AS money_out,
-              (SELECT coalesce(sum(total_amount),0) FROM ops.bookings WHERE status <> 'cancelled' AND start_date BETWEEN greatest(m.month, $1::date) AND least((m.month + interval '1 month - 1 day')::date, $2::date)) AS sales,
-              (SELECT coalesce(sum(e.amount),0) FROM finance.expenses e JOIN ops.bookings b ON b.id = e.booking_id
-                WHERE b.status <> 'cancelled' AND b.start_date BETWEEN greatest(m.month, $1::date) AND least((m.month + interval '1 month - 1 day')::date, $2::date)) AS costs,
-              (SELECT coalesce(sum(amount),0) FROM finance.office_expenses WHERE spent_on BETWEEN greatest(m.month, $1::date) AND least((m.month + interval '1 month - 1 day')::date, $2::date)) AS office
-         FROM m ORDER BY m.month LIMIT 36`, [from, to]),
+  const prev = previousPeriod(from, to);
+  const year = lastTwelveMonths(to);
+  const [s, p, months, byCat, open] = await Promise.all([
+    periodSummary(from, to),
+    periodSummary(prev.from, prev.to),
+    monthly(year.from, year.to),
     query<{ category: string; total: string; n: number }>(
       `SELECT category, sum(amount) AS total, count(*)::int AS n FROM finance.office_expenses
         WHERE spent_on BETWEEN $1 AND $2 GROUP BY category ORDER BY sum(amount) DESC`, [from, to]),
+    queryOne<{ receivable: string; payable_vendor: string; payable_office: string }>(
+      `SELECT (SELECT coalesce(sum(balance) FILTER (WHERE balance > 0),0) FROM ops.booking_money) AS receivable,
+              (SELECT coalesce(sum(amount),0) FROM finance.expenses WHERE NOT paid) AS payable_vendor,
+              (SELECT coalesce(sum(amount),0) FROM finance.office_expenses WHERE NOT paid) AS payable_office`),
   ]);
-  const n = (v: string | undefined) => Number(v ?? 0);
-  const gross = n(s?.sales) - n(s?.cost_of_sales);
-  const net = gross - n(s?.office_spent);
-  const cash = n(s?.money_in) - n(s?.vendor_paid) - n(s?.office_paid);
-  const payable = n(s?.payable_vendor) + n(s?.payable_office);
+  const payable = Number(open?.payable_vendor ?? 0) + Number(open?.payable_office ?? 0);
+  const income = s.sales + s.kept;
   const qs = `from=${from}&to=${to}`;
-  const line = (k: string, v: number, strong = false, minus = false) => (
-    <tr><td className={`td ${strong ? "font-bold" : ""}`}>{k}</td><td className={`td text-right ${strong ? "font-bold" : ""}`}>{minus && v ? `− ${money(v)}` : money(v)}</td></tr>);
+  const line = (k: string, v: number, o: { strong?: boolean; minus?: boolean; note?: string } = {}) => (
+    <tr>
+      <td className={`td ${o.strong ? "font-bold" : ""}`}>{k}{o.note && <div className="text-xs font-normal text-neutral-500">{o.note}</div>}</td>
+      <td className={`td text-right ${o.strong ? "font-bold" : ""}`}>{o.minus && v ? `− ${money(v)}` : money(v)}</td>
+    </tr>);
+  const officeTotal = byCat.reduce((t, c) => t + Number(c.total), 0);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <RangeForm from={from} to={to} />
-        {can(user, "data.export") && (
-          <a href={`/files/export?${qs}&sheets=payments&sheets=office_expenses&sheets=expenses&sheets=receivables`} className="btn-outline">⇩ Export to Excel</a>)}
+        <div className="flex gap-2">
+          <a href={`/files/report?${qs}`} className="btn-outline">⇩ Profit and loss PDF</a>
+          {can(user, "data.export") && (
+            <a href={`/files/export?${qs}&sheets=payments&sheets=office_expenses&sheets=expenses&sheets=receivables`} className="btn-outline">⇩ Excel</a>)}
+        </div>
       </div>
+
+      {s.missing_costs > 0 && (
+        <Warning>
+          <b>{s.missing_costs} trip{s.missing_costs === 1 ? "" : "s"} in this period {s.missing_costs === 1 ? "has" : "have"} no vendor costs yet</b> ({money(s.missing_sales)} of sales).
+          Until their costs are added, profit below is too high. <Link href={`/expenses?${qs}&missing=1`} className="font-semibold underline">See which trips →</Link>
+        </Warning>
+      )}
+
       <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Revenue (money received)" value={money(s?.money_in)} note={`${date(from)} – ${date(to)}`} />
-        <Stat label="Expenses paid" value={money(n(s?.vendor_paid) + n(s?.office_paid))} note={`Vendors ${money(s?.vendor_paid)} · Office ${money(s?.office_paid)}`} />
-        <Link href="/accounts/receivables" className="block"><Stat label="To receive from customers" value={money(s?.receivable)} note="All open bookings, today" /></Link>
-        <Link href="/accounts/payables" className="block"><Stat label="To pay (unpaid bills)" value={money(payable)} note={`Vendors ${money(s?.payable_vendor)} · Office ${money(s?.payable_office)}`} /></Link>
+        <Stat label="Net profit" value={money(s.net)} note={change(s.net, p.net, prev.label) ?? `${date(from)} – ${date(to)}`} />
+        <Stat label="Money received" value={money(s.received - s.refunds)} note={[change(s.received - s.refunds, p.received - p.refunds, prev.label), s.refunds ? `after ${money(s.refunds)} refunds` : null].filter(Boolean).join(" · ") || "Payments taken in the period"} />
+        <Link href="/accounts/receivables" className="block"><Stat label="Customers still owe us" value={money(open?.receivable)} note="All open bookings, today" /></Link>
+        <Link href="/accounts/payables" className="block"><Stat label="We still owe (unpaid bills)" value={money(payable)} note={`Vendors ${money(open?.payable_vendor)} · Office ${money(open?.payable_office)}`} /></Link>
       </div>
+
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Profit and loss" action={<span className="text-xs text-neutral-500">Trips starting in the period</span>}>
+        <Card title="Profit and loss" action={<span className="text-xs text-neutral-500">Trips starting {date(from)} – {date(to)}</span>}>
           <table className="w-full"><tbody>
-            {line("Sales (bookings)", n(s?.sales))}
-            {line("Vendor costs for these trips", n(s?.cost_of_sales), false, true)}
-            {line("Gross profit", gross, true)}
-            {line("Office expenses", n(s?.office_spent), false, true)}
-            {line("Net profit", net, true)}
+            {line("Sales", s.sales, { note: `${s.trips} trip${s.trips === 1 ? "" : "s"} · ${change(s.sales, p.sales, prev.label) ?? ""}` })}
+            {s.kept > 0 || s.cancelled > 0 ? line("Kept from cancelled trips", s.kept, { note: `${s.cancelled} cancelled · money paid and not refunded` }) : null}
+            {line("Vendor costs", s.costs, { minus: true, note: "Hotels, flights, transport, visas… for these trips" })}
+            {line("Gross profit", s.gross, { strong: true, note: income > 0 ? `${Math.round((s.gross / income) * 100)}% of sales` : undefined })}
+            {line("Office expenses", s.office, { minus: true, note: "Rent, salaries, bills, marketing…" })}
+            {line("Net profit", s.net, { strong: true, note: income > 0 ? `${Math.round((s.net / income) * 100)}% of sales` : undefined })}
           </tbody></table>
-          <p className="mt-2 text-xs text-neutral-500">Net margin {n(s?.sales) > 0 ? `${Math.round((net / n(s?.sales)) * 100)}%` : "-"}. Cancelled bookings are left out.</p>
+          <Tip>Profit is counted in the month the trip starts. Net profit is what the business really earned after every cost.</Tip>
         </Card>
-        <Card title="Cash flow" action={<span className="text-xs text-neutral-500">Money that moved in the period</span>}>
+
+        <Card title="Cash flow" action={<span className="text-xs text-neutral-500">Money that actually moved {date(from)} – {date(to)}</span>}>
           <table className="w-full"><tbody>
-            {line("Received from customers", n(s?.money_in))}
-            {line("Paid to vendors", n(s?.vendor_paid), false, true)}
-            {line("Office expenses paid", n(s?.office_paid), false, true)}
-            {line("Net cash", cash, true)}
+            {line("Received from customers", s.received)}
+            {s.refunds > 0 ? line("Refunded to customers", s.refunds, { minus: true }) : null}
+            {line("Paid to vendors", s.vendor_paid, { minus: true })}
+            {line("Office expenses paid", s.office_paid, { minus: true })}
+            {line("Net cash", s.cash, { strong: true, note: change(s.cash, p.cash, prev.label) ?? undefined })}
           </tbody></table>
+          <Tip>Cash is counted on the day money comes in or goes out. A customer paying in December for a January trip is December cash but January profit, so cash and profit are often different.</Tip>
         </Card>
-        <Card title="By month">
-          {months.length === 0 ? <Empty>No data.</Empty> : (
-            <table className="w-full">
-              <thead><tr><th className="th">Month</th><th className="th text-right">Received</th><th className="th text-right">Paid out</th><th className="th text-right">Net cash</th><th className="th text-right">Net profit</th></tr></thead>
-              <tbody>{months.map((m) => (
-                <tr key={m.month}>
-                  <td className="td font-medium">{new Date(`${m.month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}</td>
-                  <td className="td text-right">{money(m.money_in)}</td><td className="td text-right">{money(m.money_out)}</td>
-                  <td className="td text-right font-semibold">{money(n(m.money_in) - n(m.money_out))}</td>
-                  <td className="td text-right font-semibold">{money(n(m.sales) - n(m.costs) - n(m.office))}</td>
-                </tr>))}</tbody>
-            </table>)}
+
+        <Card title="Last 12 months" className="xl:col-span-2">
+          <MonthChart rows={months} />
+          <table className="mt-4 w-full">
+            <thead><tr><th className="th">Month</th><th className="th text-right">Sales</th><th className="th text-right">Vendor costs</th><th className="th text-right">Office</th><th className="th text-right">Net profit</th><th className="th text-right">Net cash</th></tr></thead>
+            <tbody>{[...months].reverse().map((m) => (
+              <tr key={m.month}>
+                <td className="td font-medium">{new Date(`${m.month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}</td>
+                <td className="td text-right">{money(m.sales)}{m.kept ? <div className="text-xs text-neutral-500">+ {money(m.kept)} kept</div> : null}</td><td className="td text-right">{money(m.costs)}</td><td className="td text-right">{money(m.office)}</td>
+                <td className={`td text-right font-semibold ${m.net < 0 ? "underline" : ""}`}>{money(m.net)}</td>
+                <td className="td text-right">{money(m.received - m.paid_out)}</td>
+              </tr>))}</tbody>
+          </table>
         </Card>
+
         <Card title="Office expenses by category" action={<Link href={`/accounts/expenses?${qs}`} className="text-xs font-semibold hover:underline">Open →</Link>}>
-          {byCat.length === 0 ? <Empty>No office expenses in this period.</Empty> : (
-            <table className="w-full"><tbody>{byCat.map((c) => (
-              <tr key={c.category}><td className="td">{label(c.category)}</td><td className="td text-neutral-500">{c.n} item{c.n === 1 ? "" : "s"}</td><td className="td text-right font-semibold">{money(c.total)}</td></tr>))}
-            </tbody></table>)}
+          {byCat.length === 0 ? <Empty>No office expenses in this period.</Empty> : byCat.map((c) => {
+            const pct = officeTotal ? Math.round((Number(c.total) / officeTotal) * 100) : 0;
+            return (
+              <div key={c.category} className="mb-3">
+                <div className="mb-1 flex justify-between text-sm"><span>{label(c.category)} <span className="text-neutral-500">· {c.n} item{c.n === 1 ? "" : "s"}</span></span><span className="font-semibold">{money(c.total)} · {pct}%</span></div>
+                <div className="h-2 rounded-full bg-neutral-100"><div className="h-2 rounded-full bg-neutral-950" style={{ width: `${pct}%` }} /></div>
+              </div>);
+          })}
+        </Card>
+
+        <Card title="What the words mean">
+          <dl className="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-2 text-sm">
+            <dt className="font-semibold">Sales</dt><dd>Full price of trips starting in the period.</dd>
+            <dt className="font-semibold">Vendor costs</dt><dd>What we pay hotels, airlines, transport and others for those trips.</dd>
+            <dt className="font-semibold">Gross profit</dt><dd>Sales minus vendor costs.</dd>
+            <dt className="font-semibold">Office expenses</dt><dd>Running the office: rent, salaries, bills, marketing.</dd>
+            <dt className="font-semibold">Net profit</dt><dd>Gross profit minus office expenses. The real earning.</dd>
+            <dt className="font-semibold">Money received</dt><dd>Cash and bank payments taken from customers, minus refunds.</dd>
+            <dt className="font-semibold">Customers owe</dt><dd>Trip prices not yet paid.</dd>
+            <dt className="font-semibold">We owe</dt><dd>Vendor and office bills not yet paid.</dd>
+          </dl>
         </Card>
       </div>
     </>

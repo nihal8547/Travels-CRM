@@ -31,6 +31,7 @@ ENV PG_DUMP=/opt/pg/bin/pg_dump PG_LIB_DIR=/opt/pg/lib
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/db ./db
+COPY --from=build --chown=app:app /app/assets ./assets
 COPY --from=build --chown=app:app /app/scripts ./scripts
 USER app
 EXPOSE 3000

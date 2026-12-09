@@ -32,10 +32,10 @@ INSERT INTO auth.roles (name, description, permissions, is_system) VALUES
     'dashboard.view','enquiries.view','enquiries.edit','enquiries.pay','customers.view','customers.edit',
     'bookings.view','bookings.edit','payments.view','payments.record','operations.view','operations.edit',
     'packages.view','packages.edit','vendors.view','vendors.edit','quotations.view','quotations.edit',
-    'notifications.view','notifications.run','reports.view',
+    'notifications.view','reports.view',
     'visas.view','visas.edit','documents.view','documents.edit','expenses.view','expenses.edit',
-    'commissions.view','commissions.manage','audit.view','data.export','backup.manage','company.manage','accounts.view','accounts.edit',
-    'staff.manage','roles.manage','templates.manage','integrations.manage'], true)
+    'commissions.view','commissions.manage','audit.view','data.export','backup.manage','company.manage','accounts.view','accounts.edit','bookings.manage',
+    'staff.manage','roles.manage','templates.manage','whatsapp.manage','integrations.manage'], true)
 ON CONFLICT (name) DO UPDATE SET permissions = EXCLUDED.permissions, is_system = true;
 
 INSERT INTO auth.roles (name, description, permissions) VALUES
@@ -200,6 +200,8 @@ CREATE INDEX IF NOT EXISTS payments_booking_idx ON finance.payments (booking_id)
 CREATE INDEX IF NOT EXISTS payments_paid_at_idx ON finance.payments (paid_at DESC);
 
 -- ---------- notify ----------
+-- notify.settings and notify.log are from v1 and no longer used: WhatsApp/email now run in n8n
+-- (database travels_automation). Kept so existing data is not lost.
 CREATE TABLE IF NOT EXISTS notify.settings (
   event      text    PRIMARY KEY,
   enabled    boolean NOT NULL DEFAULT true,
@@ -389,3 +391,73 @@ CREATE TABLE IF NOT EXISTS finance.office_expenses (
 CREATE INDEX IF NOT EXISTS office_expenses_spent_idx ON finance.office_expenses (spent_on DESC);
 CREATE INDEX IF NOT EXISTS office_expenses_unpaid_idx ON finance.office_expenses (due_on) WHERE NOT paid;
 CREATE INDEX IF NOT EXISTS expenses_unpaid_idx ON finance.expenses (booking_id) WHERE NOT paid;
+
+-- ---------- v5: corrections, refunds, travellers, one money definition ----------
+-- Payments can be refunds (money back to the customer) and can be voided (a wrong
+-- entry). Nothing is deleted, so the history and the activity log stay complete.
+ALTER TABLE finance.payments ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'payment';
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payments_kind_check') THEN
+    ALTER TABLE finance.payments ADD CONSTRAINT payments_kind_check CHECK (kind IN ('payment','refund'));
+  END IF;
+END $$;
+ALTER TABLE finance.payments ADD COLUMN IF NOT EXISTS voided_at   timestamptz;
+ALTER TABLE finance.payments ADD COLUMN IF NOT EXISTS voided_by   bigint REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE finance.payments ADD COLUMN IF NOT EXISTS void_reason text;
+
+-- The person travelling when it is not the customer who owns the phone number
+-- (for example a family member using the father's phone).
+ALTER TABLE crm.enquiries ADD COLUMN IF NOT EXISTS traveller_name text;
+ALTER TABLE ops.bookings  ADD COLUMN IF NOT EXISTS traveller_name text;
+ALTER TABLE ops.bookings  ADD COLUMN IF NOT EXISTS cancelled_at  timestamptz;
+ALTER TABLE ops.bookings  ADD COLUMN IF NOT EXISTS cancel_reason text;
+-- The invoice keeps the date it was first issued, not the day it is downloaded.
+ALTER TABLE ops.bookings  ADD COLUMN IF NOT EXISTS invoice_date  date;
+UPDATE ops.bookings SET invoice_date = (created_at AT TIME ZONE 'Asia/Qatar')::date WHERE invoice_date IS NULL;
+ALTER TABLE ops.bookings  ALTER COLUMN invoice_date SET DEFAULT current_date;
+
+-- Vendor costs billed in another currency: the original amount and rate are kept,
+-- and amount is always in the business currency.
+ALTER TABLE finance.expenses ADD COLUMN IF NOT EXISTS currency    text;
+ALTER TABLE finance.expenses ADD COLUMN IF NOT EXISTS orig_amount numeric(12,2);
+ALTER TABLE finance.expenses ADD COLUMN IF NOT EXISTS fx_rate     numeric(12,6);
+
+-- Admin gets the new permission (Admin always has every permission).
+UPDATE auth.roles SET permissions = (SELECT array_agg(DISTINCT p) FROM unnest(permissions || ARRAY['bookings.manage']) p)
+ WHERE is_system AND NOT ('bookings.manage' = ANY(permissions));
+
+-- Money that counts: payments are +, refunds are -, voided entries are left out.
+CREATE OR REPLACE VIEW finance.money AS
+  SELECT id, booking_id, CASE WHEN kind = 'refund' THEN -amount ELSE amount END AS amount,
+         kind, method, reference, paid_at, received_by
+    FROM finance.payments WHERE voided_at IS NULL;
+
+-- One definition of a booking's money, used by every page and report:
+--   sale    = the trip price; for a cancelled trip, the money we kept (paid - refunded)
+--   cost    = all vendor costs, also for cancelled trips (money we lost)
+--   profit  = sale - cost
+--   balance = what the customer still owes (0 for a cancelled trip)
+CREATE OR REPLACE VIEW ops.booking_money AS
+  SELECT b.id, b.customer_id, b.status, b.start_date, b.created_at, b.total_amount,
+         coalesce(m.paid, 0)       AS paid,
+         coalesce(m.refunded, 0)   AS refunded,
+         m.last_paid,
+         coalesce(e.cost, 0)       AS cost,
+         coalesce(e.cost_paid, 0)  AS cost_paid,
+         coalesce(e.items, 0)::int AS cost_items,
+         CASE WHEN b.status = 'cancelled' THEN coalesce(m.paid, 0) ELSE b.total_amount END AS sale,
+         CASE WHEN b.status = 'cancelled' THEN coalesce(m.paid, 0) ELSE b.total_amount END - coalesce(e.cost, 0) AS profit,
+         CASE WHEN b.status = 'cancelled' THEN 0 ELSE b.total_amount - coalesce(m.paid, 0) END AS balance
+    FROM ops.bookings b
+    LEFT JOIN (SELECT booking_id, sum(amount) AS paid, coalesce(-sum(amount) FILTER (WHERE kind = 'refund'), 0) AS refunded,
+                      max(paid_at) FILTER (WHERE kind = 'payment')::date AS last_paid
+                 FROM finance.money GROUP BY booking_id) m ON m.booking_id = b.id
+    LEFT JOIN (SELECT booking_id, sum(amount) AS cost, sum(amount) FILTER (WHERE paid) AS cost_paid, count(*) AS items
+                 FROM finance.expenses GROUP BY booking_id) e ON e.booking_id = b.id;
+
+-- Phone numbers: 8-digit Qatar numbers get +974, 00 becomes +.
+UPDATE crm.customers c SET phone = '+' || substr(c.phone, 3)
+ WHERE c.phone ~ '^00[0-9]{6,18}$' AND NOT EXISTS (SELECT 1 FROM crm.customers x WHERE x.phone = '+' || substr(c.phone, 3));
+UPDATE crm.customers c SET phone = '+974' || c.phone
+ WHERE c.phone ~ '^[3-7][0-9]{7}$' AND NOT EXISTS (SELECT 1 FROM crm.customers x WHERE x.phone = '+974' || c.phone);

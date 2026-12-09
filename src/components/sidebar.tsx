@@ -36,6 +36,7 @@ const groups: Group[] = [
   { key: "settings", title: "Settings", icon: "⚙", items: [
     { href: "/settings", label: "Staff", icon: "◎", perm: "staff.manage" },
     { href: "/settings/roles", label: "Roles & Permissions", icon: "⚿", perm: "roles.manage" },
+    { href: "/settings/whatsapp", label: "WhatsApp & Alerts", icon: "✆", perm: "whatsapp.manage" },
     { href: "/settings/templates", label: "Message Templates", icon: "✎", perm: "templates.manage" },
     { href: "/settings/company", label: "Company", icon: "⌂", perm: "company.manage" },
     { href: "/settings/integrations", label: "Integrations", icon: "⇄", perm: "integrations.manage" },

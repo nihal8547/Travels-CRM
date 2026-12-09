@@ -3,9 +3,8 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { requirePermission, type CurrentUser } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
-import { runReminders } from "@/lib/reminders";
 import { isPermission } from "@/lib/permissions";
-import { str, oneOf, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
+import { str, id, errorMessage, FormError, type ActionState } from "@/lib/forms";
 import { logActivity, userActor } from "@/lib/audit";
 
 // A user may only hand out roles that are not stronger than their own role,
@@ -62,27 +61,6 @@ export async function toggleUser(fd: FormData) {
       WHERE u.id = $1 AND r.id = u.role_id AND r.permissions <@ $2::text[] RETURNING u.name, u.active`, [uid, me.permissions]);
   if (rows[0]) logActivity(userActor(me), "update", "user", uid, `${rows[0].active ? "Enabled" : "Disabled"} staff ${rows[0].name}`);
   revalidatePath("/settings");
-}
-
-export async function saveTemplate(_: ActionState, fd: FormData): Promise<ActionState> {
-  const me = await requirePermission("templates.manage");
-  try {
-    const event = oneOf(fd, "event", ["enquiry_received", "payment_received", "trip_reminder", "passport_expiry"] as const);
-    await query("UPDATE notify.settings SET template = $2, enabled = $3 WHERE event = $1", [
-      event, str(fd, "template", { required: true, max: 1000 }), fd.get("enabled") === "on"]);
-    logActivity(userActor(me), "update", "template", null, `Edited message template "${event}"`);
-    revalidatePath("/settings/templates");
-    return { ok: "Saved." };
-  } catch (e) { return { error: errorMessage(e) }; }
-}
-
-export async function runRemindersNow(): Promise<ActionState> {
-  await requirePermission("notifications.run");
-  try {
-    const r = await runReminders();
-    revalidatePath("/notifications");
-    return { ok: `Checked: ${r.trips} trip reminder(s), ${r.passports} passport reminder(s).` };
-  } catch (e) { return { error: errorMessage(e) }; }
 }
 
 // ---- Roles ----

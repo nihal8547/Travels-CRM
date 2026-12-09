@@ -1,10 +1,9 @@
 import "server-only";
 import { after } from "next/server";
 import { queryOne, transaction } from "../db";
-import { notify } from "../notify";
+import { sendAutomationEvent } from "../automation";
 import { emit } from "../events";
-import { money, date } from "../format";
-import { str, num, dateStr, oneOf, id, FormError, NotFoundError } from "../forms";
+import { str, num, dateStr, oneOf, id, normalizePhone, FormError, NotFoundError } from "../forms";
 
 // Business rules for enquiries. Used by the pages (server actions) and by the REST API,
 // so both always behave the same way.
@@ -21,8 +20,7 @@ function background(task: () => Promise<unknown>) {
 
 export async function createEnquiry(fd: FormData, actorId: number | null) {
   const name = str(fd, "name", { required: true, max: 120 })!;
-  const phone = str(fd, "phone", { required: true, max: 30 })!.replace(/\s+/g, "");
-  if (!/^\+?[0-9]{6,20}$/.test(phone)) throw new FormError("phone is not valid");
+  const phone = normalizePhone(str(fd, "phone", { required: true, max: 30 })!);
   const email = str(fd, "email", { max: 120 });
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new FormError("email is not valid");
   const destination = str(fd, "destination", { required: true, max: 120 })!;
@@ -35,21 +33,25 @@ export async function createEnquiry(fd: FormData, actorId: number | null) {
 
   const row = await transaction(async (c) => {
     // Find the customer by phone, or create them. One statement, no race.
-    const { rows: [cust] } = await c.query<{ id: string }>(
+    const { rows: [cust] } = await c.query<{ id: string; name: string }>(
       `INSERT INTO crm.customers (name, phone, email) VALUES ($1,$2,$3)
        ON CONFLICT (phone) DO UPDATE SET email = coalesce(crm.customers.email, EXCLUDED.email)
-       RETURNING id`,
+       RETURNING id, name`,
       [name, phone, email],
     );
+    // The phone already belongs to someone else (often a family member): keep the
+    // customer, and remember who this trip is for, so invoices use the right name.
+    const sameName = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+    const traveller = str(fd, "traveller_name", { max: 120 }) ?? (sameName(cust.name, name) ? null : name);
     const { rows: [enq] } = await c.query<{ id: string }>(
-      `INSERT INTO crm.enquiries (customer_id, destination, travel_date, pax, budget, source, notes, assigned_to)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [cust.id, destination, travelDate, pax, budget, source, notes, assigned],
+      `INSERT INTO crm.enquiries (customer_id, destination, travel_date, pax, budget, source, notes, assigned_to, traveller_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [cust.id, destination, travelDate, pax, budget, source, notes, assigned, traveller],
     );
-    return { id: Number(enq.id), customer_id: Number(cust.id) };
+    return { id: Number(enq.id), customer_id: Number(cust.id), existing: !sameName(cust.name, name) ? cust.name : null };
   });
 
-  background(() => notify("enquiry_received", { name, phone, email }, { destination }, { type: "enquiry", id: row.id }));
+  background(() => sendAutomationEvent("enquiry.created", { enquiryId: row.id }));
   background(() => emit("enquiry.created", { id: row.id, customer_id: row.customer_id, name, phone, email, destination, travel_date: travelDate, pax, source }));
   return row;
 }
@@ -74,7 +76,8 @@ export async function updateEnquiry(enquiryId: number, fd: FormData) {
 // Main flow: enquiry -> payment -> booking, in one transaction.
 export async function markPaid(enquiryId: number, fd: FormData, actorId: number | null) {
   const total = num(fd, "total_amount", { required: true, min: 0 })!;
-  const amount = num(fd, "amount", { required: true, min: 0.01 })!;
+  // A deposit of 0 is allowed: corporate and credit customers often pay later.
+  const amount = num(fd, "amount", { min: 0 }) ?? 0;
   if (amount > total) throw new FormError("Amount paid can't be more than the total.");
   const method = oneOf(fd, "method", METHODS);
   const reference = str(fd, "reference", { max: 120 });
@@ -85,8 +88,8 @@ export async function markPaid(enquiryId: number, fd: FormData, actorId: number 
 
   const res = await transaction(async (c) => {
     // Lock the enquiry so two clicks can't create two bookings.
-    const { rows: [e] } = await c.query<{ customer_id: string; destination: string; pax: number; status: string; name: string; phone: string; email: string | null }>(
-      `SELECT e.customer_id, e.destination, e.pax, e.status, cu.name, cu.phone, cu.email
+    const { rows: [e] } = await c.query<{ customer_id: string; destination: string; pax: number; status: string; name: string; phone: string; email: string | null; traveller_name: string | null }>(
+      `SELECT e.customer_id, e.destination, e.pax, e.status, cu.name, cu.phone, cu.email, e.traveller_name
          FROM crm.enquiries e JOIN crm.customers cu ON cu.id = e.customer_id
         WHERE e.id = $1 FOR UPDATE OF e`,
       [enquiryId],
@@ -95,21 +98,23 @@ export async function markPaid(enquiryId: number, fd: FormData, actorId: number 
     if (e.status === "booked") throw new FormError("This enquiry is already booked.");
     if (e.status === "cancelled") throw new FormError("This enquiry is cancelled. Change its status first.");
     const { rows: [b] } = await c.query<{ id: string }>(
-      `INSERT INTO ops.bookings (enquiry_id, customer_id, package_id, destination, start_date, end_date, pax, total_amount, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [enquiryId, e.customer_id, packageId, e.destination, startDate, endDate, e.pax, total, actorId],
+      `INSERT INTO ops.bookings (enquiry_id, customer_id, package_id, destination, start_date, end_date, pax, total_amount, created_by, traveller_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [enquiryId, e.customer_id, packageId, e.destination, startDate, endDate, e.pax, total, actorId, e.traveller_name],
     );
-    const { rows: [p] } = await c.query<{ id: string }>(
-      `INSERT INTO finance.payments (booking_id, amount, method, reference, received_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-      [b.id, amount, method, reference, actorId],
-    );
+    let p: { id: string } | null = null;
+    if (amount > 0) {
+      ({ rows: [p] } = await c.query<{ id: string }>(
+        `INSERT INTO finance.payments (booking_id, amount, method, reference, received_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+        [b.id, amount, method, reference, actorId],
+      ));
+    }
     await c.query(`UPDATE crm.enquiries SET status = 'booked', follow_up_date = NULL, updated_at = now() WHERE id = $1`, [enquiryId]);
-    return { booking_id: Number(b.id), payment_id: Number(p.id), ...e };
+    return { booking_id: Number(b.id), payment_id: p ? Number(p.id) : null, ...e };
   });
 
-  background(() => notify("payment_received", { name: res.name, phone: res.phone, email: res.email },
-    { amount: money(amount), destination: res.destination, date: date(startDate), booking: String(res.booking_id) },
-    { type: "booking", id: res.booking_id }));
+  // A first payment sends the receipt/invoice message; a booking with no deposit yet sends the booking message.
+  background(() => sendAutomationEvent(amount > 0 ? "payment.received" : "booking.created", { bookingId: res.booking_id }));
   background(() => emit("enquiry.paid", {
     enquiry_id: enquiryId, booking_id: res.booking_id, payment_id: res.payment_id, customer_id: Number(res.customer_id),
     destination: res.destination, start_date: startDate, end_date: endDate, total_amount: total, amount_paid: amount, method,

@@ -16,11 +16,11 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/enquir
 
   // Fetch one extra row to know if there is a next page, instead of a second count query.
   const rows = await query<{ id: string; name: string; phone: string; destination: string; travel_date: string | null; pax: number; source: string; staff: string | null; status: string; follow_up_date: string | null; created_at: string }>(
-    `SELECT e.id, c.name, c.phone, e.destination, e.travel_date::text, e.pax, e.source, u.name AS staff, e.status, e.follow_up_date::text, e.created_at::text
+    `SELECT e.id, coalesce(e.traveller_name, c.name) AS name, c.phone, e.destination, e.travel_date::text, e.pax, e.source, u.name AS staff, e.status, e.follow_up_date::text, e.created_at::text
        FROM crm.enquiries e JOIN crm.customers c ON c.id = e.customer_id
        LEFT JOIN auth.users u ON u.id = e.assigned_to
       WHERE ($1::text IS NULL OR e.status = $1)
-        AND ($2::text IS NULL OR c.name ILIKE '%' || $2 || '%' OR c.phone ILIKE '%' || $2 || '%' OR e.destination ILIKE '%' || $2 || '%')
+        AND ($2::text IS NULL OR c.name ILIKE '%' || $2 || '%' OR e.traveller_name ILIKE '%' || $2 || '%' OR c.phone ILIKE '%' || $2 || '%' OR e.destination ILIKE '%' || $2 || '%')
       ORDER BY (e.status = 'follow_up' AND e.follow_up_date IS NOT NULL) DESC, e.follow_up_date NULLS LAST, e.created_at DESC
       LIMIT $3 OFFSET $4`,
     [status ?? null, q ?? null, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE],

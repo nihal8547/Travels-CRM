@@ -57,3 +57,13 @@ export function errorMessage(err: unknown): string {
   console.error(err);
   return "Something went wrong. Please try again.";
 }
+
+// Phone numbers are stored one way, so the same person is found again and WhatsApp works:
+// spaces and dashes removed, 00 becomes +, and an 8-digit Qatar number gets +974.
+export function normalizePhone(raw: string) {
+  let p = raw.replace(/[\s\-().]/g, "");
+  if (p.startsWith("00")) p = "+" + p.slice(2);
+  if (/^[3-7]\d{7}$/.test(p)) p = "+974" + p;
+  if (!/^\+?[0-9]{6,20}$/.test(p)) throw new FormError("phone is not valid");
+  return p;
+}
