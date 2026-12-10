@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { requirePermission, can } from "@/lib/dal";
 import { query, queryOne } from "@/lib/db";
 import { getStaff, getVendors, asOptions } from "@/lib/lookups";
-import { date, money, label, time } from "@/lib/format";
+import { date, money, label, time, todayISO } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { Badge, Card, Empty, PageHeader, Tip, Warning } from "@/components/ui";
+import { Badge, Card, Empty, PageHeader, TextLink, Tip, Warning } from "@/components/ui";
+import { ContactButtons } from "@/components/contact";
+import { Stepper } from "@/components/stepper";
 import { Timeline } from "@/components/timeline";
 import { addOperation, addPayment, addRefund, sendInvoice, cancelBooking, setBookingStatus, toggleOperation, updateBooking, voidPayment } from "../actions";
 import { addExpense, deleteExpense, toggleExpensePaid, updateExpense } from "../../(money)/expenses/actions";
@@ -18,7 +20,9 @@ import { VisaList } from "@/components/visa-list";
 const small = "rounded border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100";
 const methodOptions = METHODS.map((m) => ({ value: m, label: label(m) }));
 
-export default async function BookingPage({ params }: PageProps<"/bookings/[id]">) {
+const TABS = ["overview", "payments", "costs", "tasks", "docs", "edit"] as const;
+
+export default async function BookingPage({ params, searchParams }: PageProps<"/bookings/[id]">) {
   const user = await requirePermission("bookings.view");
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
@@ -53,20 +57,41 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
   const sale = Number(b.sale);
   const profit = Number(b.profit);
   const vendorOptions = asOptions(vendors);
+  const today = todayISO();
+  // Where the trip is: 1 = waiting for full payment, 2 = paid, waiting to travel, 3 = travelling or back, 4 = completed.
+  const step = b.status === "completed" ? 4 : balance > 0 ? 1 : today < b.start_date ? 2 : 3;
+  const tabs: [string, string, number?][] = [
+    ["overview", "Overview"],
+    ["payments", "Payments", payments.filter((p) => !p.voided_at).length],
+    ...(can(user, "expenses.view") ? [["costs", "Supplier costs", expenses.length] as [string, string, number]] : []),
+    ["tasks", "Tasks", ops.length],
+    ...(can(user, "visas.view") || can(user, "documents.view") ? [["docs", "Visas & documents"] as [string, string]] : []),
+    ...(manage ? [["edit", "Edit or cancel"] as [string, string]] : []),
+  ];
+  const wanted = (await searchParams).tab;
+  const asked = TABS.find((t) => t === wanted) ?? "overview";
+  const tab = tabs.some(([k]) => k === asked) ? asked : "overview";
 
   return (
     <>
       <PageHeader back={{ href: "/bookings", label: "Trips" }} title={`Trip #${b.id} · ${b.destination}`} subtitle={`${b.traveller_name ? `${b.traveller_name} · contact ${b.name}` : b.name} · ${b.phone}`} action={
         <div className="flex flex-wrap items-center gap-2">
-          {can(user, "documents.view") && <>
-            <a href={`/files/invoice/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Invoice PDF</a>
-            <a href={`/files/voucher/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Voucher PDF</a>
-          </>}
-          {can(user, "bookings.edit") && can(user, "documents.view") && (
-            <ActionForm action={sendInvoice} className="flex items-center gap-2">
-              <input type="hidden" name="booking_id" value={b.id} />
-              <Submit variant="outline">Send invoice on WhatsApp</Submit>
-            </ActionForm>)}
+          <ContactButtons phone={b.phone} />
+          {can(user, "documents.view") && (
+            <details className="relative">
+              <summary className="btn-outline !px-3 !py-1.5 cursor-pointer list-none text-xs [&::-webkit-details-marker]:hidden">Invoice & voucher ▾</summary>
+              <div className="absolute right-0 z-20 mt-1 w-60 space-y-1 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg">
+                <a href={`/files/invoice/${b.id}`} className="block rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">⇩ Download invoice PDF</a>
+                <a href={`/files/voucher/${b.id}`} className="block rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">⇩ Download voucher PDF</a>
+                {can(user, "bookings.edit") && (
+                  <ActionForm action={sendInvoice} className="px-1 pt-1">
+                    <input type="hidden" name="booking_id" value={b.id} />
+                    <Submit variant="outline">Send invoice on WhatsApp</Submit>
+                  </ActionForm>)}
+              </div>
+            </details>)}
+          {balance > 0 && !cancelled && can(user, "payments.record") && tab !== "payments" && (
+            <Link href={`/bookings/${b.id}?tab=payments`} scroll={false} className="btn !px-3 !py-1.5 text-xs">Record payment</Link>)}
           <Badge value={b.status} />
           {can(user, "bookings.edit") && (!cancelled || manage) && <form action={setBookingStatus} className="flex gap-1">
             <input type="hidden" name="id" value={b.id} />
@@ -93,8 +118,47 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
         <div className="card p-5"><p className="text-sm text-neutral-500">Trip</p><p className="mt-1 text-sm font-semibold">{date(b.start_date)}{b.end_date ? ` – ${date(b.end_date)}` : ""}</p><p className="text-xs text-neutral-500">{b.pax} pax{b.package ? ` · ${b.package}` : ""}</p></div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Payments and refunds" action={<span className="text-xs text-neutral-500"><Link className="hover:underline" href={`/customers/${b.customer_id}`}>Customer</Link>{b.enquiry_id && <> · <Link className="hover:underline" href={`/enquiries/${b.enquiry_id}`}>Enquiry</Link></>}</span>}>
+      <Stepper steps={["Booked", "Paid in full", "Travelling", "Completed"]} current={step} stopped={cancelled ? "Cancelled" : undefined} />
+
+      <nav className="-mx-4 mb-5 overflow-x-auto border-b border-neutral-200 px-4 lg:mx-0 lg:px-0" aria-label="Trip sections">
+        <div className="flex w-max gap-1">
+          {tabs.map(([key, text, n]) => (
+            <Link key={key} href={key === "overview" ? `/bookings/${b.id}` : `/bookings/${b.id}?tab=${key}`} scroll={false} aria-current={tab === key ? "page" : undefined}
+              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === key ? "border-neutral-950 font-semibold" : "border-transparent text-neutral-500 hover:text-neutral-950"}`}>
+              {text}{n !== undefined && <span className="ml-1.5 rounded-full bg-neutral-100 px-1.5 text-[11px] text-neutral-600">{n}</span>}
+            </Link>))}
+        </div>
+      </nav>
+
+      {tab === "overview" && (
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="space-y-4">
+            <Card title="Trip plan" action={<TextLink href={`/bookings/${b.id}?tab=tasks`}>Tasks →</TextLink>}>
+              {ops.length === 0 ? <Empty>No pickups, flights or hotel tasks yet. Add them under Tasks.</Empty> : ops.map((o) => (
+                <div key={o.id} className="flex items-center gap-3 border-t border-neutral-100 py-2.5 text-sm first:border-0">
+                  <span className="w-24 shrink-0 font-semibold">{date(o.op_date).slice(0, 6)} <span className="font-normal text-neutral-500">{o.op_time ? time(o.op_time) : ""}</span></span>
+                  <span className={`min-w-0 flex-1 ${o.status === "done" ? "text-neutral-400 line-through" : ""}`}>{o.title}{o.vendor ? ` · ${o.vendor}` : ""}</span>
+                  <span className="shrink-0 text-xs text-neutral-500">{o.staff ?? ""}</span>
+                </div>))}
+            </Card>
+            <Card title="Details">
+              <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+                <dt className="text-neutral-500">Customer</dt><dd><Link href={`/customers/${b.customer_id}`} className="font-semibold hover:underline">{b.name}</Link> · {b.phone}</dd>
+                {b.traveller_name && <><dt className="text-neutral-500">Traveller</dt><dd>{b.traveller_name}</dd></>}
+                <dt className="text-neutral-500">Dates</dt><dd>{date(b.start_date)}{b.end_date ? ` – ${date(b.end_date)}` : ""}</dd>
+                <dt className="text-neutral-500">Travellers</dt><dd>{b.pax}</dd>
+                {b.package && <><dt className="text-neutral-500">Package</dt><dd>{b.package}</dd></>}
+                {b.enquiry_id && <><dt className="text-neutral-500">From lead</dt><dd><Link href={`/enquiries/${b.enquiry_id}`} className="hover:underline">Lead #{b.enquiry_id}</Link></dd></>}
+                {b.notes && <><dt className="text-neutral-500">Notes</dt><dd className="whitespace-pre-line">{b.notes}</dd></>}
+              </dl>
+            </Card>
+          </div>
+          <Timeline target={{ bookingId: Number(b.id) }} />
+        </div>
+      )}
+
+      {tab === "payments" && <div className="max-w-4xl">
+        <Card title="Payments and refunds" action={<span className="text-xs text-neutral-500"><Link className="hover:underline" href={`/customers/${b.customer_id}`}>Customer</Link>{b.enquiry_id && <> · <Link className="hover:underline" href={`/enquiries/${b.enquiry_id}`}>Lead</Link></>}</span>}>
           {payments.length === 0 ? <Empty>No payments yet.</Empty> : (
             <table className="mb-4 w-full"><tbody>{payments.map((p) => {
               const voided = !!p.voided_at;
@@ -141,7 +205,9 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
               </ActionForm>
             </details>)}
         </Card>
+      </div>}
 
+      {tab === "costs" && <div className="max-w-5xl">
         {can(user, "expenses.view") && (
           <Card title="Costs and profit" action={<span className="text-sm">Profit <b>{money(profit)}</b>{sale > 0 && <span className="text-neutral-500"> · {Math.round((profit / sale) * 100)}%</span>}</span>}>
             {expenses.length === 0 ? <Empty>No costs added yet.</Empty> : (
@@ -188,7 +254,38 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
               </ActionForm>)}
           </Card>
         )}
+      </div>}
 
+      {tab === "tasks" && <div className="max-w-4xl">
+        <Card title="Operations for this trip">
+          {ops.length === 0 ? <Empty>No tasks yet.</Empty> : ops.map((o) => (
+            <div key={o.id} className="flex items-center gap-3 border-b border-neutral-100 py-2.5 text-sm">
+              <span className="w-28 text-neutral-500">{date(o.op_date)} {time(o.op_time)}</span>
+              <span className={`flex-1 ${o.status === "done" ? "text-neutral-400 line-through" : ""}`}>{label(o.type)} · {o.title}{o.vendor ? ` · ${o.vendor}` : ""}</span>
+              <span className="text-xs text-neutral-500">{o.staff ?? ""}</span>
+              {can(user, "operations.edit") && <form action={toggleOperation}><input type="hidden" name="id" value={o.id} /><button className={small}>{o.status === "done" ? "Undo" : "Done"}</button></form>}
+            </div>))}
+          {can(user, "operations.edit") && <ActionForm action={addOperation} resetOnSuccess className="mt-4 grid grid-cols-3 gap-3">
+            <input type="hidden" name="booking_id" value={b.id} />
+            <Field label="Date" name="op_date" type="date" required defaultValue={b.start_date} />
+            <Field label="Time" name="op_time" type="time" />
+            <Field label="Type" name="type" required defaultValue="pickup" options={["pickup", "departure", "arrival", "hotel", "visa", "other"].map((t) => ({ value: t, label: label(t) }))} />
+            <Field label="Task" name="title" required className="col-span-3" placeholder="e.g. Airport pickup, 2 pax" />
+            <Field label="Vendor" name="vendor_id" options={vendorOptions} />
+            <Field label="Assigned to" name="assigned_to" options={asOptions(staff)} />
+            <div className="flex items-end"><Submit variant="outline">Add task</Submit></div>
+          </ActionForm>}
+        </Card>
+      </div>}
+
+      {tab === "docs" && (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {can(user, "visas.view") && <VisaList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} />}
+          {can(user, "documents.view") && <DocumentList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} title="Documents for this trip" bookingOnly />}
+        </div>
+      )}
+
+      {tab === "edit" && <div className="max-w-3xl">
         {manage && (
           <Card title="Correct this booking">
             <details>
@@ -222,30 +319,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
               </details>)}
           </Card>
         )}
-
-        <Card title="Operations for this trip">
-          {ops.length === 0 ? <Empty>No tasks yet.</Empty> : ops.map((o) => (
-            <div key={o.id} className="flex items-center gap-3 border-b border-neutral-100 py-2.5 text-sm">
-              <span className="w-28 text-neutral-500">{date(o.op_date)} {time(o.op_time)}</span>
-              <span className={`flex-1 ${o.status === "done" ? "text-neutral-400 line-through" : ""}`}>{label(o.type)} · {o.title}{o.vendor ? ` · ${o.vendor}` : ""}</span>
-              <span className="text-xs text-neutral-500">{o.staff ?? ""}</span>
-              {can(user, "operations.edit") && <form action={toggleOperation}><input type="hidden" name="id" value={o.id} /><button className={small}>{o.status === "done" ? "Undo" : "Done"}</button></form>}
-            </div>))}
-          {can(user, "operations.edit") && <ActionForm action={addOperation} resetOnSuccess className="mt-4 grid grid-cols-3 gap-3">
-            <input type="hidden" name="booking_id" value={b.id} />
-            <Field label="Date" name="op_date" type="date" required defaultValue={b.start_date} />
-            <Field label="Time" name="op_time" type="time" />
-            <Field label="Type" name="type" required defaultValue="pickup" options={["pickup", "departure", "arrival", "hotel", "visa", "other"].map((t) => ({ value: t, label: label(t) }))} />
-            <Field label="Task" name="title" required className="col-span-3" placeholder="e.g. Airport pickup, 2 pax" />
-            <Field label="Vendor" name="vendor_id" options={vendorOptions} />
-            <Field label="Assigned to" name="assigned_to" options={asOptions(staff)} />
-            <div className="flex items-end"><Submit variant="outline">Add task</Submit></div>
-          </ActionForm>}
-        </Card>
-        {can(user, "visas.view") && <VisaList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} />}
-        {can(user, "documents.view") && <DocumentList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} title="Documents for this trip" bookingOnly />}
-        <Timeline target={{ bookingId: Number(b.id) }} className="xl:col-span-2" />
-      </div>
+      </div>}
     </>
   );
 }

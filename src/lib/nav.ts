@@ -43,7 +43,7 @@ export function sidebarSections(perms: readonly Permission[]): NavSection[] {
       { href: "/enquiries", label: "Leads", icon: "✉", perm: "enquiries.view" },
       { href: "/bookings", label: "Trips", icon: "▤", perm: "bookings.view" },
       { href: "/customers", label: "Customers", icon: "◉", perm: "customers.view" },
-      { href: "/operations", label: "Operations", icon: "◷", perm: "operations.view" },
+      { href: "/operations", label: "Calendar", icon: "▦", perm: "operations.view" },
     ] },
     { title: "Work", items: [
       { href: "/visas", label: "Visas", icon: "⎘", perm: "visas.view" },
@@ -76,7 +76,7 @@ export function activeHref(path: string, perms: readonly Permission[]): string |
 export const NEW_MENU: NavItem[] = [
   { href: "/enquiries/new", label: "New lead", icon: "✉", perm: "enquiries.edit" },
   { href: "/visas/new", label: "New visa application", icon: "⎘", perm: "visas.edit" },
-  { href: "/operations", label: "New task", icon: "◷", perm: "operations.edit" },
+  { href: "/operations?view=day", label: "New task", icon: "◷", perm: "operations.edit" },
   { href: "/accounts/expenses", label: "Office expense", icon: "▭", perm: "accounts.edit" },
   { href: "/vendors", label: "New supplier", icon: "▣", perm: "vendors.edit" },
 ];

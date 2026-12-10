@@ -85,7 +85,7 @@ export default async function MyDay({ searchParams }: PageProps<"/">) {
     ...ops.map((o) => ({
       key: `o${o.id}`, sort: `0${o.op_date}${o.op_time ?? "99"}`, time: o.op_date < today ? "Late" : time(o.op_time), late: o.op_date < today,
       title: o.title, sub: [o.op_date < today ? `was due ${date(o.op_date)}` : "Task", o.staff ?? "not assigned", o.booking_id ? `Trip #${o.booking_id}` : null].filter(Boolean).join(" · "),
-      href: o.booking_id ? `/bookings/${o.booking_id}` : `/operations?date=${o.op_date}`, opId: o.id,
+      href: o.booking_id ? `/bookings/${o.booking_id}` : `/operations?view=day&date=${o.op_date}`, opId: o.id,
     })),
     ...followups.map((f) => ({
       key: `f${f.id}`, sort: `1${f.follow_up_date}`, late: f.days > 0, time: f.days > 0 ? "Late" : "Today",
@@ -149,7 +149,7 @@ export default async function MyDay({ searchParams }: PageProps<"/">) {
       )}
 
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <Card title="To do" action={<TextLink href="/operations">All tasks →</TextLink>}>
+        <Card title="To do" action={<TextLink href="/operations?view=day">Today&apos;s tasks →</TextLink>}>
           {todos.length === 0 ? <Empty>Nothing waiting. Well done.</Empty> : (
             <ul>
               {todos.map((t) => (
@@ -176,7 +176,7 @@ export default async function MyDay({ searchParams }: PageProps<"/">) {
 
         <div className="space-y-4">
           {seeTrips && (
-            <Card title="Leaving this week" action={<TextLink href="/operations">Operations →</TextLink>}>
+            <Card title="Leaving this week" action={<TextLink href="/operations">Calendar →</TextLink>}>
               {leaving.length === 0 ? <Empty>No trips in the next 7 days.</Empty> : leaving.map((b) => (
                 <Link key={b.id} href={`/bookings/${b.id}`} className="flex items-center gap-3 border-t border-neutral-100 py-2.5 text-sm first:border-0 hover:bg-neutral-50">
                   <span className="w-14 shrink-0 font-bold">{date(b.start_date).slice(0, 6)}</span>
