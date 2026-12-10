@@ -48,7 +48,7 @@ export default async function CommissionsPage({ searchParams }: PageProps<"/comm
   return (
     <>
       <PageHeader sub title="Commissions & Targets" subtitle={`Commission is ${base === "sales" ? "a percentage of sales" : "a percentage of profit (sale minus costs)"} on bookings sold in the month`} action={
-        <form className="flex items-end gap-2">
+        <form className="flex flex-wrap items-end gap-2">
           <div><label className="lbl" htmlFor="month">Month</label><input id="month" name="month" type="month" defaultValue={month} className="input" /></div>
           <button className="btn-outline">Show</button>
         </form>} />

@@ -57,3 +57,9 @@ tr.row-link :is(a, button, input, select, textarea, label, form):not(.row-main) 
   form.grid-cols-2 > [class*="col-span-"], form.grid-cols-3 > [class*="col-span-"] { grid-column: 1 / -1; }
   .input { font-size: 16px; } /* stops iPhone zooming into fields */
 }
+
+/* Grid items may shrink below their content width (long names, wide tables
+   inside cards), so a page never gets wider than the screen. */
+@layer base {
+  .grid > * { min-width: 0; }
+}

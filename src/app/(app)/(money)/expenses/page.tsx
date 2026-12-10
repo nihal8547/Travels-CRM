@@ -39,7 +39,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   return (
     <>
       <PageHeader sub title="Trip profit" subtitle={`Trips starting ${date(from)} to ${date(to)} · add costs on each booking${missing ? " · only trips with no costs yet" : ""}`} action={
-        <form className="flex items-end gap-2">
+        <form className="flex flex-wrap items-end gap-2">
           <div><label className="lbl" htmlFor="from">From</label><input id="from" name="from" type="date" defaultValue={from} className="input" /></div>
           <div><label className="lbl" htmlFor="to">To</label><input id="to" name="to" type="date" defaultValue={to} className="input" /></div>
           <label className="flex items-center gap-1.5 pb-2 text-sm"><input type="checkbox" name="missing" value="1" defaultChecked={missing} /> No costs yet</label>
