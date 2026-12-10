@@ -46,3 +46,14 @@ tr.row-link .row-main::after { content: ""; position: absolute; inset: 0; z-inde
 tr.row-link .row-main:focus-visible { outline: none; }
 tr.row-link .row-main:focus-visible::after { outline: 2px solid #0a0a0a; outline-offset: -2px; }
 tr.row-link :is(a, button, input, select, textarea, label, form):not(.row-main) { position: relative; z-index: 1; }
+
+/* Phones and small tablets: wide tables scroll inside their card instead of
+   pushing the page sideways, and fixed 2/3-column forms become one column. */
+@media (max-width: 1023px) {
+  .card { overflow-x: auto; }
+}
+@media (max-width: 639px) {
+  form.grid-cols-2, form.grid-cols-3, div.grid-cols-3 { grid-template-columns: minmax(0, 1fr); }
+  form.grid-cols-2 > [class*="col-span-"], form.grid-cols-3 > [class*="col-span-"] { grid-column: 1 / -1; }
+  .input { font-size: 16px; } /* stops iPhone zooming into fields */
+}

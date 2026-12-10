@@ -10,7 +10,7 @@ export default async function NewEnquiryPage() {
   const staff = await getStaff();
   return (
     <>
-      <PageHeader back={{ href: "/enquiries", label: "Enquiries" }} title="New enquiry" subtitle="If the phone number already exists, the enquiry is added to that customer." />
+      <PageHeader back={{ href: "/enquiries", label: "Leads" }} title="New lead" subtitle="If the phone number already exists, the enquiry is added to that customer." />
       <Card className="max-w-3xl">
         <ActionForm action={createEnquiry} className="grid grid-cols-2 gap-4">
           <Field label="Customer name" name="name" required />

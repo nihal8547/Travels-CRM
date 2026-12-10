@@ -64,14 +64,11 @@ export default async function Dashboard() {
           <h1 className="text-2xl font-bold tracking-tight">{greet}, {user.name}</h1>
           <p className="text-sm text-neutral-500">{date(today)} · Here&apos;s what&apos;s happening today</p>
         </div>
-        <form action="/customers" className="ml-auto">
-          <input name="q" placeholder="Search customer or phone…" className="input w-72" />
-        </form>
-        {can(user, "enquiries.edit") && <Link href="/enquiries/new" className="btn">+ New Enquiry</Link>}
+        {can(user, "enquiries.edit") && <Link href="/enquiries/new" className="btn ml-auto hidden sm:inline-flex">+ New lead</Link>}
       </div>
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="New enquiries today" value={kpi?.new_today ?? 0} />
+        <Stat label="New leads today" value={kpi?.new_today ?? 0} />
         <Stat label="Follow-ups due" value={kpi?.followups ?? 0} note={`${kpi?.overdue ?? 0} overdue`} />
         {money_view ? <Stat label="Money received (last 7 days)" value={money(kpi?.paid_week)} /> : <Stat label="New bookings (last 7 days)" value={kpi?.bookings_week ?? 0} />}
         <Stat label="Trips starting today" value={kpi?.trips_today ?? 0} />
@@ -87,7 +84,7 @@ export default async function Dashboard() {
       )}
 
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <Card title="Recent enquiries" action={<TextLink href="/enquiries">View all →</TextLink>}>
+        <Card title="Recent leads" action={<TextLink href="/enquiries">View all →</TextLink>}>
           {enquiries.length === 0 ? <Empty>No enquiries yet.</Empty> : (
             <table className="w-full">
               <thead><tr><th className="th">Customer</th><th className="th">Destination</th><th className="th">Travel date</th><th className="th">Pax</th><th className="th">Assigned</th><th className="th">Status</th></tr></thead>

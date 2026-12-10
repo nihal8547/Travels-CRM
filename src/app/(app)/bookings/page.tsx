@@ -52,7 +52,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const params = { ...filters, view, sort: s.sort || undefined, dir: s.sort ? s.dir : undefined };
   return (
     <>
-      <PageHeader title="Bookings" subtitle="Bookings are created when an enquiry is marked as paid" />
+      <PageHeader title="Trips" subtitle="Every booked trip. A trip is created from a lead when the customer books." />
       <StatusCards param="view" active={view} params={params}
         items={VIEWS.map(([v, l]) => ({ value: v, label: l, count: counts?.[v] ?? 0 }))} />
       <FilterBar keep={{ view, sort: params.sort, dir: params.dir }} active={Object.values(filters).some(Boolean)}>

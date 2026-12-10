@@ -29,9 +29,9 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
 
   return (
     <>
-      <PageHeader back={{ href: "/enquiries", label: "Enquiries" }}
+      <PageHeader back={{ href: "/enquiries", label: "Leads" }}
         title={`${e.traveller_name ?? e.name} · ${e.destination}`}
-        subtitle={`Enquiry #${e.id} · received ${date(e.created_at)} via ${label(e.source)}`}
+        subtitle={`Lead #${e.id} · received ${date(e.created_at)} via ${label(e.source)}`}
         action={
           <div className="flex items-center gap-2">
             <Badge value={e.status} />

@@ -35,7 +35,7 @@ export default async function OperationsPage({ searchParams }: PageProps<"/opera
   ]);
   return (
     <>
-      <PageHeader title="Daily operations" subtitle={date(day)} action={
+      <PageHeader title="Operations" subtitle={date(day)} action={
         <div className="flex items-center gap-2">
           <Link href={`?date=${shift(day, -1)}`} className="btn-outline">←</Link>
           <form><input type="date" name="date" defaultValue={day} className="input" /></form>

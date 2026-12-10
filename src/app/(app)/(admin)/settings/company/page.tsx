@@ -10,7 +10,7 @@ export default async function CompanyPage() {
   const cfg = await getConfig([...COMPANY_KEYS]);
   return (
     <>
-      <PageHeader title="Company" subtitle="These details are printed on PDF invoices and travel vouchers" />
+      <PageHeader sub title="Company" subtitle="These details are printed on PDF invoices and travel vouchers" />
       <Card className="max-w-3xl">
         <ActionForm action={saveCompany} className="grid grid-cols-2 gap-4">
           <Field label="Company name" name="company_name" required defaultValue={cfg.company_name ?? "TravelDesk"} />

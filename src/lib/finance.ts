@@ -1,5 +1,6 @@
 import "server-only";
 import { query, queryOne } from "./db";
+import { money } from "./format";
 
 // One place for the money numbers, used by Accounts, Reports, the dashboard and the PDF report,
 // so every page shows the same figures. Definitions (also shown to staff as tips):
@@ -83,6 +84,8 @@ export function previousPeriod(from: string, to: string) {
 export function change(now: number, before: number, label: string) {
   if (before === 0) return now === 0 ? null : `new vs ${label}`;
   const pct = Math.round(((now - before) / Math.abs(before)) * 100);
+  // A huge % (e.g. +1692%) says nothing useful: show last period's amount instead.
+  if (Math.abs(pct) > 300 || before < 0) return `${label}: ${money(before)}`;
   return `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}% vs ${label}`;
 }
 

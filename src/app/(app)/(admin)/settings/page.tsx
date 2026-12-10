@@ -16,7 +16,7 @@ export default async function StaffPage() {
   const roleOptions = roles.map((r) => ({ value: r.id, label: r.name }));
   return (
     <>
-      <PageHeader title="Staff" subtitle="Staff accounts and their roles. What each role can do is set in Roles & Permissions." />
+      <PageHeader sub title="Staff" subtitle="Staff accounts and their roles. What each role can do is set in Roles & Permissions." />
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card title="Staff accounts">
           <table className="w-full"><tbody>{users.map((u) => {

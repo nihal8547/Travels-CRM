@@ -8,7 +8,7 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader, Tip, Warning } from "@/components/ui";
 import { addOperation, addPayment, addRefund, sendInvoice, cancelBooking, setBookingStatus, toggleOperation, updateBooking, voidPayment } from "../actions";
-import { addExpense, deleteExpense, toggleExpensePaid, updateExpense } from "../../expenses/actions";
+import { addExpense, deleteExpense, toggleExpensePaid, updateExpense } from "../../(money)/expenses/actions";
 import { CURRENCIES, EXPENSE_CATEGORIES } from "@/lib/services/expenses";
 import { METHODS } from "@/lib/services/enquiries";
 import { DocumentList } from "@/components/documents";
@@ -55,7 +55,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
 
   return (
     <>
-      <PageHeader back={{ href: "/bookings", label: "Bookings" }} title={`Booking #${b.id} · ${b.destination}`} subtitle={`${b.traveller_name ? `${b.traveller_name} · contact ${b.name}` : b.name} · ${b.phone}`} action={
+      <PageHeader back={{ href: "/bookings", label: "Trips" }} title={`Trip #${b.id} · ${b.destination}`} subtitle={`${b.traveller_name ? `${b.traveller_name} · contact ${b.name}` : b.name} · ${b.phone}`} action={
         <div className="flex flex-wrap items-center gap-2">
           {can(user, "documents.view") && <>
             <a href={`/files/invoice/${b.id}`} className="btn-outline !px-3 !py-1.5 text-xs">⇩ Invoice PDF</a>

@@ -41,14 +41,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </ActionForm>
         </Card>
         <div className="space-y-4">
-          <Card title="Bookings">
+          <Card title="Trips">
             {bookings.length === 0 ? <Empty>No bookings yet.</Empty> : bookings.map((b) => (
               <Link key={b.id} href={`/bookings/${b.id}`} className="flex items-center gap-3 border-b border-neutral-100 py-2.5 text-sm last:border-0 hover:bg-neutral-50">
                 <span className="flex-1 font-medium">#{b.id} · {b.destination}</span>
                 <span className="text-neutral-500">{date(b.start_date)}</span><span>{money(b.total_amount)}</span><Badge value={b.status} />
               </Link>))}
           </Card>
-          <Card title="Enquiries">
+          <Card title="Leads">
             {enquiries.length === 0 ? <Empty>No enquiries.</Empty> : enquiries.map((e) => (
               <Link key={e.id} href={`/enquiries/${e.id}`} className="flex items-center gap-3 border-b border-neutral-100 py-2.5 text-sm last:border-0 hover:bg-neutral-50">
                 <span className="flex-1 font-medium">{e.destination}</span><span className="text-neutral-500">{date(e.created_at)}</span><Badge value={e.status} />

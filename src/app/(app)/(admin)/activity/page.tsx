@@ -34,7 +34,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
   ]);
   return (
     <>
-      <PageHeader title="Activity Log" subtitle="Who changed what, and when. Entries can't be edited or deleted from the app." />
+      <PageHeader sub title="Activity Log" subtitle="Who changed what, and when. Entries can't be edited or deleted from the app." />
       <form className="mb-4 flex flex-wrap items-end gap-2">
         <div><label className="lbl" htmlFor="user">Staff</label>
           <select id="user" name="user" defaultValue={userId ?? ""} className="input w-44"><option value="">Everyone</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>

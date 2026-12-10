@@ -2,12 +2,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BackButton } from "./back-button";
 
-export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: string; action?: ReactNode; back?: { href: string; label: string } }) {
+// `sub` is for pages inside a hub (Money, Settings) whose layout already shows the big title.
+export function PageHeader({ title, subtitle, action, back, sub }: { title: string; subtitle?: string; action?: ReactNode; back?: { href: string; label: string }; sub?: boolean }) {
+  const H = sub ? "h2" : "h1";
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <div className={`${sub ? "mb-4" : "mb-6"} flex flex-wrap items-end justify-between gap-4`}>
+      <div className="min-w-0">
         {back && <div><BackButton href={back.href} label={back.label} /></div>}
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <H className={sub ? "text-lg font-semibold" : "text-2xl font-bold tracking-tight"}>{title}</H>
         {subtitle && <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>}
       </div>
       {action}
@@ -64,7 +66,7 @@ export function Stat({ label, value, note }: { label: string; value: string | nu
   return (
     <div className="card p-5">
       <p className="text-sm text-neutral-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight">{value}</p>
+      <p className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{value}</p>
       {note && <p className="mt-1 text-xs text-neutral-500">{note}</p>}
     </div>
   );

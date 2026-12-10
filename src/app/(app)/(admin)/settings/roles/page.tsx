@@ -35,7 +35,7 @@ export default async function RolesPage() {
       GROUP BY r.id ORDER BY r.is_system DESC, r.name`);
   return (
     <>
-      <PageHeader title="Roles & permissions" subtitle="Create roles and choose what each role can see and do. Then give staff a role on the Staff page." />
+      <PageHeader sub title="Roles & permissions" subtitle="Create roles and choose what each role can see and do. Then give staff a role on the Staff page." />
       <div className="space-y-4">
         {roles.map((r) => {
           const locked = r.is_system || Number(r.id) === me.roleId;

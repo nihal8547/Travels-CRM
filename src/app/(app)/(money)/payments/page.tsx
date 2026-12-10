@@ -55,7 +55,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   ];
   return (
     <>
-      <PageHeader title="Payments" subtitle="Payments and refunds received. Voided entries are struck through and not counted." />
+      <PageHeader sub title="Payments" subtitle="Payments and refunds received. Voided entries are struck through and not counted." />
       <StatusCards param="kind" active={kind} params={params} items={cards} />
       <FilterBar keep={{ kind: params.kind, sort: params.sort, dir: params.dir }} active={!!(method || q || first(sp.from) || first(sp.to))}>
         <FilterField label="Search" htmlFor="q"><input id="q" name="q" defaultValue={q} placeholder="Customer, phone, reference, #" className="input w-60" /></FilterField>

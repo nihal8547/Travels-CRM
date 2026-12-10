@@ -14,7 +14,7 @@ export default async function WhatsAppPage() {
   if (!(await automationConnected())) {
     return (
       <>
-        <PageHeader title="WhatsApp & Alerts" />
+        <PageHeader sub title="WhatsApp & Alerts" />
         <Card className="max-w-2xl">
           <p className="text-sm">The WhatsApp automation is not connected yet. Add the n8n URL and secret in{" "}
             <Link href="/settings/integrations#channel" className="underline">Integrations</Link> first.</p>
@@ -30,7 +30,7 @@ export default async function WhatsAppPage() {
   const s = config?.settings ?? {};
   return (
     <>
-      <PageHeader title="WhatsApp & Alerts" subtitle="Connect the business WhatsApp number and choose who gets alerts" />
+      <PageHeader sub title="WhatsApp & Alerts" subtitle="Connect the business WhatsApp number and choose who gets alerts" />
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="space-y-4">
           <Card title="WhatsApp connection">

@@ -14,7 +14,7 @@ export default async function TemplatesPage() {
     : null;
   return (
     <>
-      <PageHeader title="Message templates" subtitle="Automatic WhatsApp (and email) messages sent by n8n" />
+      <PageHeader sub title="Message templates" subtitle="Automatic WhatsApp (and email) messages sent by n8n" />
       <Card className="max-w-3xl">
         {!config ? (
           <p className="text-sm">Templates are stored in the WhatsApp automation. Connect it in <Link href="/settings/integrations#channel" className="underline">Integrations</Link>, then come back.</p>

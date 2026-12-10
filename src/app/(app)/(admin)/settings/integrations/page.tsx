@@ -31,7 +31,7 @@ export default async function IntegrationsPage() {
 
   return (
     <>
-      <PageHeader title="Integrations" subtitle="Connect other apps: REST API, webhooks, WhatsApp and email, and your website form" />
+      <PageHeader sub title="Integrations" subtitle="Connect other apps: REST API, webhooks, WhatsApp and email, and your website form" />
 
       <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[

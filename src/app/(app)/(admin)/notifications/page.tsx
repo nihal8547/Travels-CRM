@@ -15,7 +15,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const rows = data?.rows ?? [];
   return (
     <>
-      <PageHeader title="Notifications" subtitle="Every automatic WhatsApp and email message: planned, sent or failed" />
+      <PageHeader sub title="Message log" subtitle="Every automatic WhatsApp and email message: planned, sent or failed" />
       <Card>
         {!data ? <Empty>The WhatsApp automation is not connected or not reachable. See <Link href="/settings/integrations#channel" className="underline">Integrations</Link>.</Empty>
           : rows.length === 0 ? <Empty>No messages yet.</Empty> : (

@@ -19,7 +19,7 @@ export default async function DataPage() {
 
   return (
     <>
-      <PageHeader title="Backup & Export" subtitle="Download your data to Excel, and keep copies of the whole database" />
+      <PageHeader sub title="Backup & Export" subtitle="Download your data to Excel, and keep copies of the whole database" />
       <div className="grid gap-4 xl:grid-cols-2">
         {canExport && (
           <Card title="Export to Excel">

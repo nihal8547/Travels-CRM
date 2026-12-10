@@ -49,7 +49,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/enquir
 
   return (
     <>
-      <PageHeader title="Enquiries" subtitle="Every enquiry from phone, WhatsApp, walk-in and the website" action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn">+ New Enquiry</Link> : undefined} />
+      <PageHeader title="Leads" subtitle="Every enquiry from phone, WhatsApp, walk-in and the website" action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn">+ New lead</Link> : undefined} />
       <StatusCards param="status" active={status ?? ""} params={params}
         items={[{ value: "", label: "All", count: counts.reduce((a, c) => a + c.n, 0) }, ...STATUSES.map(([v, l]) => ({ value: v, label: l, count: count(v) }))]} />
       <FilterBar keep={{ status, sort: params.sort, dir: params.dir }} active={Object.values(filters).some(Boolean)}>
