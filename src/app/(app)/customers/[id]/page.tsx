@@ -6,6 +6,7 @@ import { date, money } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
+import { Timeline } from "@/components/timeline";
 import { updateCustomer } from "../actions";
 import { DocumentList } from "@/components/documents";
 import { VisaList } from "@/components/visa-list";
@@ -25,7 +26,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!c) notFound();
   return (
     <>
-      <PageHeader back={{ href: "/customers", label: "Customers" }} title={c.name} subtitle={c.phone} action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn-outline">+ New enquiry</Link> : undefined} />
+      <PageHeader back={{ href: "/customers", label: "Customers" }} title={c.name} subtitle={c.phone} action={can(user, "enquiries.edit") ? <Link href="/enquiries/new" className="btn-outline">+ New lead</Link> : undefined} />
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Card title="Profile">
           <ActionForm action={updateCustomer} className="grid grid-cols-2 gap-4">
@@ -54,6 +55,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 <span className="flex-1 font-medium">{e.destination}</span><span className="text-neutral-500">{date(e.created_at)}</span><Badge value={e.status} />
               </Link>))}
           </Card>
+          <Timeline target={{ customerId: Number(c.id) }} />
         </div>
         {can(user, "visas.view") && <VisaList user={user} customerId={Number(c.id)} />}
         {can(user, "documents.view") && <DocumentList user={user} customerId={Number(c.id)} title="Documents (passport, tickets…)" />}

@@ -57,7 +57,7 @@ export function AppShell({ permissions, newCount, user, signOut, children }: {
       </div>
 
       <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <BottomLink href="/" label="Home" icon="◎" on={path === "/"} />
+        <BottomLink href="/" label="My day" icon="◎" on={path === "/"} />
         {allowed(permissions, "enquiries.view") && <BottomLink href="/enquiries" label="Leads" icon="✉" on={path.startsWith("/enquiries") && path !== "/enquiries/new"} count={newCount} />}
         {canNewLead && (
           <Link href="/enquiries/new" aria-label="New lead" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-950 text-2xl text-white">+</Link>

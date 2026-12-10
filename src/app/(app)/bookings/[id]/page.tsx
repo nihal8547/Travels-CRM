@@ -7,6 +7,7 @@ import { date, money, label, time } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, Empty, PageHeader, Tip, Warning } from "@/components/ui";
+import { Timeline } from "@/components/timeline";
 import { addOperation, addPayment, addRefund, sendInvoice, cancelBooking, setBookingStatus, toggleOperation, updateBooking, voidPayment } from "../actions";
 import { addExpense, deleteExpense, toggleExpensePaid, updateExpense } from "../../(money)/expenses/actions";
 import { CURRENCIES, EXPENSE_CATEGORIES } from "@/lib/services/expenses";
@@ -243,6 +244,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
         </Card>
         {can(user, "visas.view") && <VisaList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} />}
         {can(user, "documents.view") && <DocumentList user={user} customerId={Number(b.customer_id)} bookingId={Number(b.id)} title="Documents for this trip" bookingOnly />}
+        <Timeline target={{ bookingId: Number(b.id) }} className="xl:col-span-2" />
       </div>
     </>
   );

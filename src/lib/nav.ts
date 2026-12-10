@@ -39,7 +39,7 @@ export function sidebarSections(perms: readonly Permission[]): NavSection[] {
   const money = firstAllowed(perms, MONEY_TABS);
   const sections: NavSection[] = [
     { items: [
-      { href: "/", label: "Home", icon: "◎", perm: "dashboard.view" },
+      { href: "/", label: "My day", icon: "◎", perm: "dashboard.view" },
       { href: "/enquiries", label: "Leads", icon: "✉", perm: "enquiries.view" },
       { href: "/bookings", label: "Trips", icon: "▤", perm: "bookings.view" },
       { href: "/customers", label: "Customers", icon: "◉", perm: "customers.view" },
