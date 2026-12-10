@@ -12,7 +12,7 @@ export default async function VendorsPage() {
     "SELECT id, name, type, contact, phone, email, notes FROM ops.vendors ORDER BY type, name LIMIT 500");
   return (
     <>
-      <PageHeader title="Vendors" subtitle="Hotels, airlines, transport, visa agents and guides" />
+      <PageHeader title="Suppliers" subtitle="Hotels, airlines, transport, visa agents and guides" />
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           {rows.length === 0 ? <Empty>No vendors yet.</Empty> : (

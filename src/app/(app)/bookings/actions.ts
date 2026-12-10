@@ -143,5 +143,6 @@ export async function toggleOperation(fd: FormData) {
       WHERE id = $1 RETURNING booking_id, status, title`, [opId]);
   if (row) logActivity(userActor(user), "status", "operation", opId, `Task "${row.title}" marked ${row.status}`);
   revalidatePath("/operations");
+  revalidatePath("/");
   if (row?.booking_id) revalidatePath(`/bookings/${row.booking_id}`);
 }

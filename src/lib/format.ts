@@ -25,3 +25,15 @@ export function todayISO() {
   const tz = process.env.APP_TIMEZONE ?? "Asia/Qatar";
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 }
+
+// "10 Dec 2026, 14:05" in the business time zone (for timelines and logs).
+export function dateTime(v: string | Date | null | undefined) {
+  if (!v) return "-";
+  const d = typeof v === "string" ? new Date(v) : v;
+  return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: process.env.APP_TIMEZONE ?? "Asia/Qatar" });
+}
+
+// Digits only, for wa.me and tel: links.
+export function phoneDigits(v: string | null | undefined) {
+  return (v ?? "").replace(/\D/g, "");
+}

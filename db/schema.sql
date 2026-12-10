@@ -461,3 +461,20 @@ UPDATE crm.customers c SET phone = '+' || substr(c.phone, 3)
  WHERE c.phone ~ '^00[0-9]{6,18}$' AND NOT EXISTS (SELECT 1 FROM crm.customers x WHERE x.phone = '+' || substr(c.phone, 3));
 UPDATE crm.customers c SET phone = '+974' || c.phone
  WHERE c.phone ~ '^[3-7][0-9]{7}$' AND NOT EXISTS (SELECT 1 FROM crm.customers x WHERE x.phone = '+974' || c.phone);
+
+-- ---------- v6: notes and activity timeline ----------
+-- Short notes and call/WhatsApp logs on a customer, optionally tied to a lead or a trip.
+-- The customer page shows all of them; a lead or trip page shows its own.
+CREATE TABLE IF NOT EXISTS crm.notes (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id bigint      NOT NULL REFERENCES crm.customers(id) ON DELETE CASCADE,
+  enquiry_id  bigint      REFERENCES crm.enquiries(id) ON DELETE SET NULL,
+  booking_id  bigint      REFERENCES ops.bookings(id) ON DELETE SET NULL,
+  kind        text        NOT NULL DEFAULT 'note' CHECK (kind IN ('note','call','whatsapp','email','meeting')),
+  body        text        NOT NULL CHECK (length(body) BETWEEN 1 AND 4000),
+  created_by  bigint      REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notes_customer_idx ON crm.notes (customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS notes_enquiry_idx  ON crm.notes (enquiry_id) WHERE enquiry_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS notes_booking_idx  ON crm.notes (booking_id) WHERE booking_id IS NOT NULL;

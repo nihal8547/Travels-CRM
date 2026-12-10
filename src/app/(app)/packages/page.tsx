@@ -12,7 +12,7 @@ export default async function PackagesPage() {
     "SELECT id, name, destination, days, price, cost, active, description FROM ops.packages ORDER BY active DESC, name LIMIT 500");
   return (
     <>
-      <PageHeader title="Price master" subtitle="Standard packages and prices staff use when taking payments" />
+      <PageHeader title="Packages & prices" subtitle="Standard packages and prices staff use when taking payments" />
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           {rows.length === 0 ? <Empty>No packages yet.</Empty> : (

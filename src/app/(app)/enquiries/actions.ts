@@ -6,6 +6,7 @@ import { query, queryOne } from "@/lib/db";
 import * as svc from "@/lib/services/enquiries";
 import { str, num, oneOf, id, errorMessage, type ActionState } from "@/lib/forms";
 import { logActivity, userActor } from "@/lib/audit";
+import { todayISO } from "@/lib/format";
 
 export async function createEnquiry(_: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requirePermission("enquiries.edit");
@@ -88,4 +89,20 @@ export async function quickStatus(fd: FormData) {
   await svc.setStatus(enquiryId, status);
   logActivity(userActor(user), "status", "enquiry", enquiryId, `Enquiry #${enquiryId} marked ${status}`);
   revalidatePath(`/enquiries/${enquiryId}`);
+}
+
+// Leads board: a card was dragged to another column.
+export async function moveLead(enquiryId: number, status: string): Promise<ActionState> {
+  try {
+    const user = await requirePermission("enquiries.edit");
+    const to = (["new", "follow_up", "confirmed", "cancelled"] as const).find((s) => s === status);
+    if (!to || !Number.isSafeInteger(enquiryId) || enquiryId <= 0) return { error: "Can't move it there." };
+    await svc.moveStatus(enquiryId, to, todayISO());
+    logActivity(userActor(user), "status", "enquiry", enquiryId, `Lead #${enquiryId} moved to ${to.replace("_", "-")} on the board`);
+    revalidatePath("/enquiries");
+    revalidatePath(`/enquiries/${enquiryId}`);
+    return { ok: "Moved." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
 }

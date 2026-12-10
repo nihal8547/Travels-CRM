@@ -7,6 +7,9 @@ import { date, money, label, todayISO } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { ContactButtons } from "@/components/contact";
+import { Stepper } from "@/components/stepper";
+import { Timeline } from "@/components/timeline";
 import { addQuotation, markPaid, quickStatus, setQuotationStatus, updateEnquiry } from "../actions";
 
 export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]">) {
@@ -29,23 +32,27 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
 
   return (
     <>
-      <PageHeader back={{ href: "/enquiries", label: "Enquiries" }}
+      <PageHeader back={{ href: "/enquiries", label: "Leads" }}
         title={`${e.traveller_name ?? e.name} · ${e.destination}`}
-        subtitle={`Enquiry #${e.id} · received ${date(e.created_at)} via ${label(e.source)}`}
+        subtitle={`Lead #${e.id} · received ${date(e.created_at)} via ${label(e.source)}`}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ContactButtons phone={e.phone} />
             <Badge value={e.status} />
             {e.status !== "booked" && can(user, "enquiries.edit") && (
               <form action={quickStatus} className="flex gap-1">
                 <input type="hidden" name="id" value={e.id} />
                 {e.status !== "confirmed" && e.status !== "cancelled" && <button name="status" value="confirmed" className="btn-outline !px-3 !py-1.5 text-xs">Mark confirmed</button>}
-                {e.status !== "cancelled" && <button name="status" value="cancelled" className="btn-outline !px-3 !py-1.5 text-xs">Cancel enquiry</button>}
+                {e.status !== "cancelled" && <button name="status" value="cancelled" className="btn-outline !px-3 !py-1.5 text-xs">Mark lost</button>}
                 {e.status === "cancelled" && <button name="status" value="new" className="btn-outline !px-3 !py-1.5 text-xs">Reopen</button>}
               </form>
             )}
           </div>
         }
       />
+      <Stepper steps={["New", "Contacted", "Confirmed", "Booked"]}
+        current={{ new: 0, follow_up: 1, confirmed: 2, booked: 4 }[e.status] ?? 0}
+        stopped={e.status === "cancelled" ? "Lost" : undefined} />
       <div className="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
         <div className="space-y-4">
           <Card title="Details" action={<Link href={`/customers/${e.customer_id}`} className="text-xs font-semibold hover:underline">Customer profile →</Link>}>
@@ -58,8 +65,9 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               <dt className="text-neutral-500">Budget</dt><dd>{e.budget ? money(e.budget) : "-"}</dd>
             </dl>
           </Card>
+          <Timeline target={{ enquiryId: Number(e.id) }} />
           {e.status !== "booked" && can(user, "enquiries.edit") && (
-            <Card title="Update status">
+            <Card title="Status and follow-up">
               <ActionForm action={updateEnquiry} className="grid grid-cols-2 gap-4">
                 <input type="hidden" name="id" value={e.id} />
                 <Field label="Status" name="status" required defaultValue={e.status} options={[
@@ -67,7 +75,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
                   { value: "cancelled", label: "Cancelled" }]} />
                 <Field label="Follow-up date (sets Follow-up)" name="follow_up_date" type="date" defaultValue={e.follow_up_date} />
                 <Field label="Assigned to" name="assigned_to" defaultValue={e.assigned_to} options={asOptions(staff)} className="col-span-2" />
-                <Field label="Notes" name="notes" type="textarea" defaultValue={e.notes} className="col-span-2" />
+                <Field label="What the customer wants" name="notes" type="textarea" defaultValue={e.notes} className="col-span-2" />
                 <div className="col-span-2"><Submit variant="outline">Save changes</Submit></div>
               </ActionForm>
             </Card>

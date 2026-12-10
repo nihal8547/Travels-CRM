@@ -132,6 +132,21 @@ export async function setStatus(enquiryId: number, status: "new" | "confirmed" |
   background(() => emit("enquiry.updated", { id: enquiryId, status }));
 }
 
+// Leads board: drag a card to another column. Booked is never set here (a booking
+// needs a payment), and a lead that is already booked cannot be moved.
+export async function moveStatus(enquiryId: number, status: "new" | "follow_up" | "confirmed" | "cancelled", today: string) {
+  const row = await queryOne(
+    `UPDATE crm.enquiries
+        SET status = $2,
+            follow_up_date = CASE WHEN $2 = 'follow_up' THEN coalesce(follow_up_date, $3::date + 1)
+                                  WHEN $2 = 'new' THEN follow_up_date ELSE NULL END,
+            updated_at = now()
+      WHERE id = $1 AND status <> 'booked' RETURNING id, follow_up_date::text`, [enquiryId, status, today]);
+  if (!row) throw new FormError("This lead is already booked. Open the trip to change it.");
+  background(() => emit("enquiry.updated", { id: enquiryId, status }));
+  return row as { id: string; follow_up_date: string | null };
+}
+
 // Automatic: an approved quotation means the customer has confirmed.
 export async function onQuotationApproved(enquiryId: number) {
   const row = await queryOne(

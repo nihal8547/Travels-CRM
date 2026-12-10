@@ -1,133 +1,182 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Permission } from "@/lib/permissions";
+import { NEW_MENU, SETTINGS_TABS, activeHref, allowed, firstAllowed, sidebarSections } from "@/lib/nav";
 
-type Item = { href: string; label: string; icon: string; hint?: string; perm: Permission | Permission[] };
-type Group = { key: string; title: string; icon: string; items: Item[] };
+type User = { name: string; roleName: string };
 
-const top: Item = { href: "/", label: "Dashboard", icon: "▦", perm: "dashboard.view" };
-const groups: Group[] = [
-  { key: "sales", title: "Sales", icon: "✉", items: [
-    { href: "/enquiries", label: "Enquiries", icon: "✉", perm: "enquiries.view" },
-    { href: "/customers", label: "Customers", icon: "◉", perm: "customers.view" },
-    { href: "/quotations", label: "Quotations", icon: "▢", hint: "optional", perm: "quotations.view" },
-  ] },
-  { key: "ops", title: "Operations", icon: "◷", items: [
-    { href: "/bookings", label: "Bookings", icon: "▤", perm: "bookings.view" },
-    { href: "/operations", label: "Daily Operations", icon: "◷", perm: "operations.view" },
-    { href: "/visas", label: "Visas", icon: "⎘", perm: "visas.view" },
-    { href: "/documents", label: "Documents", icon: "▧", perm: "documents.view" },
-    { href: "/vendors", label: "Vendors", icon: "▣", perm: "vendors.view" },
-    { href: "/packages", label: "Price Master", icon: "◇", perm: "packages.view" },
-  ] },
-  { key: "finance", title: "Finance", icon: "▭", items: [
-    { href: "/accounts", label: "Accounts", icon: "◫", perm: "accounts.view" },
-    { href: "/payments", label: "Payments", icon: "▭", perm: "payments.view" },
-    { href: "/expenses", label: "Expenses & Profit", icon: "±", perm: "expenses.view" },
-    { href: "/commissions", label: "Commissions", icon: "%", perm: ["commissions.view", "commissions.manage"] },
-  ] },
-  { key: "reports", title: "Reports", icon: "▥", items: [
-    { href: "/reports", label: "Reports", icon: "▥", perm: "reports.view" },
-    { href: "/activity", label: "Activity Log", icon: "≡", perm: "audit.view" },
-    { href: "/notifications", label: "Notifications", icon: "◔", perm: "notifications.view" },
-  ] },
-  { key: "settings", title: "Settings", icon: "⚙", items: [
-    { href: "/settings", label: "Staff", icon: "◎", perm: "staff.manage" },
-    { href: "/settings/roles", label: "Roles & Permissions", icon: "⚿", perm: "roles.manage" },
-    { href: "/settings/whatsapp", label: "WhatsApp & Alerts", icon: "✆", perm: "whatsapp.manage" },
-    { href: "/settings/templates", label: "Message Templates", icon: "✎", perm: "templates.manage" },
-    { href: "/settings/company", label: "Company", icon: "⌂", perm: "company.manage" },
-    { href: "/settings/integrations", label: "Integrations", icon: "⇄", perm: "integrations.manage" },
-    { href: "/settings/data", label: "Backup & Export", icon: "⇩", perm: ["backup.manage", "data.export"] },
-  ] },
-];
-
-// Which groups are open is kept in localStorage, so it survives page loads.
-const KEY = "td.sidebar";
-const EVENT = "td-sidebar";
-type OpenMap = Record<string, boolean>;
-function subscribe(cb: () => void) {
-  window.addEventListener("storage", cb);
-  window.addEventListener(EVENT, cb);
-  return () => { window.removeEventListener("storage", cb); window.removeEventListener(EVENT, cb); };
-}
-const readRaw = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-function parse(raw: string | null): OpenMap {
-  try { const v = raw ? JSON.parse(raw) : {}; return v && typeof v === "object" ? v : {}; } catch { return {}; }
-}
-function write(next: OpenMap) {
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-export function Sidebar({ permissions, newCount }: { permissions: Permission[]; newCount: number }) {
+// The app frame: sidebar (a slide-out drawer on phones), top bar with search
+// and "+ New", and a bottom bar on phones. Page content is passed in as children.
+export function AppShell({ permissions, newCount, user, signOut, children }: {
+  permissions: Permission[]; newCount: number; user: User; signOut: ReactNode; children: ReactNode;
+}) {
   const path = usePathname();
-  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
-  const stored = parse(raw);
-  const allowed = (it: Item) => (Array.isArray(it.perm) ? it.perm : [it.perm]).some((p) => permissions.includes(p));
-  const active = (href: string) =>
-    href === "/" || href === "/settings" ? path === href : path === href || path.startsWith(href + "/");
-  const visible = groups.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0);
-  const activeGroup = visible.find((g) => g.items.some((it) => active(it.href)))?.key;
+  const [drawer, setDrawer] = useState(false);
+  const [lastPath, setLastPath] = useState(path);
+  // Close the drawer when the page changes.
+  if (lastPath !== path) { setLastPath(path); setDrawer(false); }
 
-  // Opening a page always opens its group.
   useEffect(() => {
-    if (activeGroup && parse(readRaw())[activeGroup] === false) write({ ...parse(readRaw()), [activeGroup]: true });
-  }, [activeGroup]);
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [drawer]);
 
-  const isOpen = (key: string) => stored[key] ?? key === activeGroup;
-  const toggle = (key: string) => write({ ...parse(readRaw()), [key]: !isOpen(key) });
-
-  const link = (it: Item) => (
-    <Link
-      key={it.href}
-      href={it.href}
-      aria-current={active(it.href) ? "page" : undefined}
-      className={`mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
-        active(it.href) ? "bg-white font-semibold text-neutral-950" : "text-neutral-400 hover:bg-neutral-900 hover:text-white"
-      }`}
-    >
-      <span className="w-4 text-center">{it.icon}</span>
-      {it.label}
-      {it.hint && <span className="ml-auto text-[10px] text-neutral-500">{it.hint}</span>}
-      {it.href === "/enquiries" && newCount > 0 && (
-        <span className={`ml-auto rounded-full px-2 text-[11px] font-bold ${active(it.href) ? "bg-neutral-950 text-white" : "bg-white text-neutral-950"}`}>{newCount}</span>
-      )}
-    </Link>
-  );
+  const nav = <SidebarNav permissions={permissions} newCount={newCount} user={user} signOut={signOut} />;
+  const canNewLead = allowed(permissions, "enquiries.edit");
 
   return (
-    <nav className="sidebar-scroll flex-1 overflow-y-auto pr-1" aria-label="Main">
-      {allowed(top) && <div className="mb-2">{link(top)}</div>}
-      {visible.map((g) => {
-        const open = isOpen(g.key);
-        const showCount = !open && g.key === "sales" && newCount > 0 && g.items.some((it) => it.href === "/enquiries");
-        return (
-          <div key={g.key} className="mb-1">
-            <button
-              type="button"
-              onClick={() => toggle(g.key)}
-              aria-expanded={open}
-              aria-controls={`nav-${g.key}`}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] font-semibold ${
-                g.key === activeGroup ? "text-white" : "text-neutral-300"
-              } hover:bg-neutral-900`}
-            >
-              <span className="w-4 text-center text-neutral-500">{g.icon}</span>
-              <span className="flex-1">{g.title}</span>
-              {showCount && <span className="rounded-full bg-white px-2 text-[11px] font-bold text-neutral-950">{newCount}</span>}
-              <span className={`text-[10px] text-neutral-500 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden>▶</span>
-            </button>
-            {open && (
-              <div id={`nav-${g.key}`} className="ml-3 mt-0.5 border-l border-neutral-800 pl-2">
-                {g.items.map(link)}
-              </div>
-            )}
+    <div className="min-h-screen lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-neutral-950 px-4 py-5 lg:flex">{nav}</aside>
+
+      {drawer && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-neutral-950 px-4 py-5">{nav}</aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-neutral-200 bg-white/95 px-3 backdrop-blur lg:gap-3 lg:px-8">
+          <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-lg hover:bg-neutral-100 lg:hidden">☰</button>
+          <Link href="/" className="flex items-center gap-2 font-bold lg:hidden">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-neutral-950 text-sm text-white">✈</span>TravelDesk
+          </Link>
+          <SearchBox />
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/search" aria-label="Search" className="flex h-10 w-10 items-center justify-center rounded-lg text-xl hover:bg-neutral-100 md:hidden">⌕</Link>
+            <NewMenu permissions={permissions} />
           </div>
-        );
-      })}
-    </nav>
+        </header>
+        <main className="min-w-0 flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-8 lg:pt-6">{children}</main>
+      </div>
+
+      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <BottomLink href="/" label="My day" icon="◎" on={path === "/"} />
+        {allowed(permissions, "enquiries.view") && <BottomLink href="/enquiries" label="Leads" icon="✉" on={path.startsWith("/enquiries") && path !== "/enquiries/new"} count={newCount} />}
+        {canNewLead && (
+          <Link href="/enquiries/new" aria-label="New lead" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-950 text-2xl text-white">+</Link>
+        )}
+        {allowed(permissions, "bookings.view") && <BottomLink href="/bookings" label="Trips" icon="▤" on={path.startsWith("/bookings")} />}
+        <button type="button" onClick={() => setDrawer(true)} className="flex w-16 flex-col items-center gap-0.5 text-[11px] text-neutral-500">
+          <span className="text-base">☰</span>More
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+function BottomLink({ href, label, icon, on, count }: { href: string; label: string; icon: string; on: boolean; count?: number }) {
+  return (
+    <Link href={href} aria-current={on ? "page" : undefined}
+      className={`relative flex w-16 flex-col items-center gap-0.5 text-[11px] ${on ? "font-semibold text-neutral-950" : "text-neutral-500"}`}>
+      <span className="text-base">{icon}</span>{label}
+      {!!count && <span className="absolute -top-1 right-2 rounded-full bg-neutral-950 px-1.5 text-[10px] font-bold text-white">{count}</span>}
+    </Link>
+  );
+}
+
+function SidebarNav({ permissions, newCount, user, signOut }: { permissions: Permission[]; newCount: number; user: User; signOut: ReactNode }) {
+  const path = usePathname();
+  const current = activeHref(path, permissions);
+  const settings = firstAllowed(permissions, SETTINGS_TABS);
+  return (
+    <>
+      <Link href="/" className="mb-6 flex items-center gap-3 px-2 text-xl font-bold text-white">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-neutral-950">✈</span>
+        TravelDesk
+      </Link>
+      <nav className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2" aria-label="Main">
+        {sidebarSections(permissions).map((s, i) => (
+          <div key={s.title ?? i} className={i ? "mt-4" : ""}>
+            {s.title && <p className="mb-1 px-3 text-[11px] font-semibold text-neutral-500">{s.title}</p>}
+            {s.items.map((it) => {
+              const on = current === it.href;
+              return (
+                <Link key={it.href + it.label} href={it.href} aria-current={on ? "page" : undefined}
+                  className={`mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${on ? "bg-white font-semibold text-neutral-950" : "text-neutral-400 hover:bg-neutral-900 hover:text-white"}`}>
+                  <span className="w-4 text-center" aria-hidden>{it.icon}</span>
+                  {it.label}
+                  {it.href === "/enquiries" && newCount > 0 && (
+                    <span className={`ml-auto rounded-full px-2 text-[11px] font-bold ${on ? "bg-neutral-950 text-white" : "bg-white text-neutral-950"}`} title={`${newCount} new leads`}>{newCount}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+      {settings && (
+        <Link href={settings.href} aria-current={current === "#settings" ? "page" : undefined}
+          className={`mt-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${current === "#settings" ? "bg-white font-semibold text-neutral-950" : "text-neutral-400 hover:bg-neutral-900 hover:text-white"}`}>
+          <span className="w-4 text-center" aria-hidden>⚙</span>Settings
+        </Link>
+      )}
+      <div className="mt-2 flex items-center gap-3 rounded-xl bg-neutral-900 p-3 text-sm">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white font-bold text-neutral-950">{user.name.charAt(0).toUpperCase()}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-white">{user.name}</p>
+          <p className="truncate text-xs text-neutral-400">{user.roleName}</p>
+        </div>
+        {signOut}
+      </div>
+    </>
+  );
+}
+
+// Search from any page. Ctrl+K or "/" jumps to it.
+function SearchBox() {
+  const ref = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]");
+      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing)) {
+        e.preventDefault();
+        if (ref.current && ref.current.offsetParent) ref.current.focus(); else router.push("/search");
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [router]);
+  return (
+    <form action="/search" role="search" className="relative hidden max-w-lg flex-1 md:block">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden>⌕</span>
+      <input ref={ref} name="q" type="search" aria-label="Search everything" autoComplete="off"
+        placeholder="Search customers, phone, trip #, invoice, passport…"
+        className="h-10 w-full rounded-lg border border-neutral-200 bg-neutral-50 pl-9 pr-16 text-sm outline-none focus:border-neutral-950 focus:bg-white focus:ring-1 focus:ring-neutral-950" />
+      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-neutral-300 px-1.5 text-[10px] text-neutral-500">Ctrl K</kbd>
+    </form>
+  );
+}
+
+function NewMenu({ permissions }: { permissions: Permission[] }) {
+  const items = NEW_MENU.filter((i) => allowed(permissions, i.perm));
+  const ref = useRef<HTMLDetailsElement>(null);
+  const path = usePathname();
+  useEffect(() => { ref.current?.removeAttribute("open"); }, [path]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.removeAttribute("open"); };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+  if (!items.length) return null;
+  return (
+    <details ref={ref} className="relative">
+      <summary className="btn cursor-pointer list-none [&::-webkit-details-marker]:hidden">+ New <span className="text-[10px]" aria-hidden>▾</span></summary>
+      <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-lg">
+        {items.map((i) => (
+          <Link key={i.href + i.label} href={i.href} onClick={() => ref.current?.removeAttribute("open")}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">
+            <span className="w-4 text-center text-neutral-500" aria-hidden>{i.icon}</span>{i.label}
+          </Link>
+        ))}
+      </div>
+    </details>
   );
 }
